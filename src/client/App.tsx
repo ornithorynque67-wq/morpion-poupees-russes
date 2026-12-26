@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { isValidCode, normalizeCode } from "../shared/protocol.ts";
 import { Entrance } from "./components/Entrance.tsx";
+import { FriendsPage, GroupPage } from "./components/Friends.tsx";
 import { Home } from "./components/Home.tsx";
+import { PuzzlePage } from "./components/PuzzlePage.tsx";
 import { Solo } from "./components/Solo.tsx";
 import { StatsPage } from "./components/StatsPage.tsx";
 import { Tutorial } from "./components/Tutorial.tsx";
 
-const codeFromPath = (path: string) => {
-  const match = /^\/p\/([^/]+)\/?$/.exec(path);
+const codeFromPath = (path: string, section: "p" | "amis") => {
+  const match = new RegExp(`^/${section}/([^/]+)/?$`).exec(path);
   return match ? normalizeCode(match[1]) : null;
 };
 
@@ -29,7 +31,13 @@ export function App() {
   if (path === "/solo") return <Solo onLeave={() => go("/")} />;
   if (path === "/tutoriel") return <Tutorial onLeave={() => go("/")} />;
   if (path === "/statistiques") return <StatsPage onLeave={() => go("/")} />;
-  const code = codeFromPath(path);
+  if (path === "/enigme") return <PuzzlePage onLeave={() => go("/")} />;
+  const group = codeFromPath(path, "amis");
+  if (group !== null && isValidCode(group)) {
+    return <GroupPage key={group} code={group} onList={() => go("/amis")} onLeave={() => go("/")} />;
+  }
+  if (path === "/amis" || group !== null) return <FriendsPage onOpen={(next) => go(`/amis/${next}`)} onLeave={() => go("/")} />;
+  const code = codeFromPath(path, "p");
   return code !== null && isValidCode(code)
     ? <Entrance key={code} code={code} onLeave={() => go("/")} />
     : <Home onOpen={(next) => go(`/p/${next}`)} onGo={go} badLink={code !== null} />;

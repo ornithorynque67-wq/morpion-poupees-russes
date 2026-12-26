@@ -8,6 +8,7 @@ interface BoardProps {
   revision: number;
   selectedId: string | null;
   targets: ReadonlySet<number>;
+  under?: readonly (readonly Piece[])[];
   onCell: (cell: number) => void;
 }
 
@@ -21,7 +22,7 @@ function findSwallowed(before: GameView["cells"], game: GameView): Swallowed | n
   return piece && piece.id !== move.pieceId ? { cell: move.to, piece } : null;
 }
 
-export function Board({ game, revision, selectedId, targets, onCell }: BoardProps) {
+export function Board({ game, revision, selectedId, targets, under, onCell }: BoardProps) {
   const [shown, setShown] = useState({ revision, cells: game.cells, swallowed: null as Swallowed | null, fresh: false });
   if (shown.revision !== revision) {
     setShown({ revision, cells: game.cells, swallowed: findSwallowed(shown.cells, game), fresh: true });
@@ -43,9 +44,13 @@ export function Board({ game, revision, selectedId, targets, onCell }: BoardProp
           revealed && "is-revealed",
           winning.has(cell) && "is-winning",
         ].filter(Boolean).join(" ");
+        const hidden = under?.[cell] ?? [];
         return (
           <button key={cell} className={classes} onClick={() => onCell(cell)} data-cell={cell}
-            aria-label={`Ligne ${Math.floor(cell / 3) + 1}, colonne ${(cell % 3) + 1} : ${piece ? pieceLabel(piece) : "vide"}${targets.has(cell) ? ", jouable" : ""}`}>
+            aria-label={`Ligne ${Math.floor(cell / 3) + 1}, colonne ${(cell % 3) + 1} : ${piece ? pieceLabel(piece) : "vide"}${targets.has(cell) ? ", jouable" : ""}${hidden.length > 0 ? `, cache ${hidden.map(pieceLabel).join(" et ")}` : ""}`}>
+            {hidden.length > 0 && (
+              <span className="hidden-stack">{hidden.map((p) => <Doll key={p.id} owner={p.owner} size={p.size} />)}</span>
+            )}
             {shown.swallowed?.cell === cell && (
               <span key={`s${revision}`} className="swallowed"><Doll {...shown.swallowed.piece} /></span>
             )}

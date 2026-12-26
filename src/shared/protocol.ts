@@ -4,6 +4,12 @@ import type { Move, MoveError, Seat } from "../engine/types.ts";
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_LENGTH = 6;
 export const NAME_MAX_LENGTH = 16;
+export const GROUP_NAME_MAX_LENGTH = 24;
+export const GROUP_MAX_MEMBERS = 30;
+/** Groupes pour lesquels une même partie peut compter. */
+export const MAX_GROUPS = 8;
+/** Jeton secret : place dans une partie, ou identité dans les classements. */
+export const TOKEN_PATTERN = /^[0-9a-f]{32}$/;
 
 /** Réactions que les joueurs peuvent s'envoyer. */
 export const REACTIONS = ["😂", "😱", "👏", "🤔", "😭", "👋"] as const;
@@ -39,7 +45,9 @@ export interface RoomView {
 export type ClientMessage =
   | { readonly type: "move"; readonly revision: number; readonly move: Move }
   | { readonly type: "rematch" }
-  | { readonly type: "reaction"; readonly reaction: Reaction };
+  | { readonly type: "reaction"; readonly reaction: Reaction }
+  /** Envoyé à chaque connexion : dit pour quels classements la partie peut compter. */
+  | { readonly type: "identify"; readonly profile: string; readonly groups: readonly string[] };
 
 export type ServerErrorCode = MoveError | "STALE" | "NO_GAME" | "BAD_MESSAGE";
 
@@ -57,6 +65,30 @@ export type RoomLookup =
 
 export type JoinResult = "joined" | "full" | "missing";
 
+export interface GroupMember {
+  readonly name: string;
+  readonly wins: number;
+  readonly losses: number;
+  readonly draws: number;
+  readonly you: boolean;
+}
+export type RankedMember = GroupMember & { readonly rank: number };
+
+export type GroupLookup =
+  | { readonly status: "member"; readonly name: string; readonly members: readonly RankedMember[] }
+  | { readonly status: "open"; readonly name: string; readonly size: number }
+  | { readonly status: "full" }
+  | { readonly status: "missing" };
+
+export const points = (m: GroupMember) => m.wins * 3 + m.draws;
+
+/** Classe aux points, puis aux victoires ; les ex æquo partagent leur rang. */
+export function rankMembers(members: readonly GroupMember[]): RankedMember[] {
+  const compare = (a: GroupMember, b: GroupMember) => points(b) - points(a) || b.wins - a.wins || a.losses - b.losses;
+  return members.map((m) => ({ ...m, rank: 1 + members.filter((other) => compare(other, m) < 0).length }))
+    .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "fr"));
+}
+
 export function normalizeCode(input: string): string {
   return input.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, CODE_LENGTH);
 }
@@ -65,8 +97,8 @@ export function isValidCode(code: string): boolean {
   return code.length === CODE_LENGTH && [...code].every((c) => CODE_ALPHABET.includes(c));
 }
 
-export function cleanName(input: unknown): string {
-  return typeof input === "string"
-    ? [...input.replace(/\s+/g, " ").trim()].slice(0, NAME_MAX_LENGTH).join("")
-    : "";
+function cleanText(input: unknown, maxLength: number): string {
+  return typeof input === "string" ? [...input.replace(/\s+/g, " ").trim()].slice(0, maxLength).join("") : "";
 }
+export const cleanName = (input: unknown) => cleanText(input, NAME_MAX_LENGTH);
+export const cleanGroupName = (input: unknown) => cleanText(input, GROUP_NAME_MAX_LENGTH);

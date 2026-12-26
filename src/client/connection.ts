@@ -10,6 +10,8 @@ const RETRY_DELAYS_MS = [300, 1000, 2000, 4000, 8000];
 
 export interface ConnectionHandlers {
   onMessage(message: ServerMessage): void;
+  /** Message à envoyer dès que la connexion est ouverte. */
+  greeting(): ClientMessage;
   onStatus(status: "online" | "offline" | "gone"): void;
 }
 
@@ -55,6 +57,7 @@ export class Connection {
     this.socket = socket;
     this.watch(CONNECT_TIMEOUT_MS);
 
+    socket.onopen = () => socket.send(JSON.stringify(this.handlers.greeting()));
     socket.onmessage = (event) => {
       if (socket !== this.socket) return;
       clearTimeout(this.watchdog);

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Move, Seat } from "../engine/types.ts";
-import type { Reaction, RoomView, ServerErrorCode } from "../shared/protocol.ts";
+import { MAX_GROUPS, type Reaction, type RoomView, type ServerErrorCode } from "../shared/protocol.ts";
 import { Connection } from "./connection.ts";
+import { session } from "./session.ts";
 
 export type LinkStatus = "connecting" | "online" | "offline" | "gone";
 
@@ -20,6 +21,11 @@ export function useRoom(code: string, token: string, onError: (code: ServerError
 
   useEffect(() => {
     const link = new Connection(code, token, {
+      greeting: () => ({
+        type: "identify",
+        profile: session.profile(),
+        groups: session.groups().slice(0, MAX_GROUPS).map((g) => g.code),
+      }),
       onStatus(next) {
         setStatus(next);
         if (next !== "online") setPending(false);

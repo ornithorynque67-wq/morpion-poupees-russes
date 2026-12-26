@@ -9,6 +9,9 @@ const tokenKey = (code: string) => `morpion:jeton:${code}`;
 const NAME_KEY = "morpion:nom";
 const LAST_KEY = "morpion:derniere-partie";
 const SOLO_KEY = "morpion:solo";
+const PROFILE_KEY = "morpion:profil";
+const GROUPS_KEY = "morpion:groupes";
+const MUTED_KEY = "morpion:muet";
 const STATS_KEY = "morpion:statistiques";
 
 const memory = new Map<string, string>();
@@ -44,6 +47,10 @@ export function newToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+export interface SavedGroup { readonly code: string; readonly name: string }
+const groups = (): readonly SavedGroup[] => readJson<SavedGroup[]>(GROUPS_KEY) ?? [];
+const saveGroups = (list: readonly SavedGroup[]) => write(GROUPS_KEY, JSON.stringify(list));
+
 export const session = {
   token: (code: string) => read(tokenKey(code)),
   saveToken: (code: string, token: string) => write(tokenKey(code), token),
@@ -57,6 +64,20 @@ export const session = {
     return saved && { ...saved, id: saved.id ?? "ancienne", score: saved.score ?? [0, 0] };
   },
   saveSolo: (solo: SoloGame) => write(SOLO_KEY, JSON.stringify(solo)),
+  /** Identité secrète de cet appareil dans les classements. */
+  profile(): string {
+    const known = read(PROFILE_KEY);
+    if (known) return known;
+    const created = newToken();
+    write(PROFILE_KEY, created);
+    return created;
+  },
+  groups,
+  /** Le groupe ouvert en dernier passe en tête. */
+  saveGroup: (group: SavedGroup) => saveGroups([group, ...groups().filter((g) => g.code !== group.code)]),
+  forgetGroup: (code: string) => saveGroups(groups().filter((g) => g.code !== code)),
+  muted: () => read(MUTED_KEY) === "oui",
+  saveMuted: (muted: boolean) => write(MUTED_KEY, muted ? "oui" : null),
   stats: (): Stats => ({ ...EMPTY_STATS, ...readJson<Stats>(STATS_KEY) }),
   saveStats: (stats: Stats) => write(STATS_KEY, JSON.stringify(stats)),
   forget(code: string) {

@@ -189,6 +189,91 @@ describe("réactions", () => {
   });
 });
 
+describe("classement entre amis", () => {
+  const group = async (code: string, profile: string) =>
+    (await SELF.fetch(`${BASE}/api/groups/${code}`, { headers: { Authorization: `Bearer ${profile}` } })).json<any>();
+  const createGroup = async (profile: string, name: string) =>
+    ((await (await SELF.fetch(`${BASE}/api/groups`, {
+      method: "POST", headers: { Authorization: `Bearer ${profile}` }, body: JSON.stringify({ group: "La famille", name }),
+    })).json()) as { code: string }).code;
+  const rows = (g: any) => g.members.map((m: any) => [m.name, m.wins, m.draws, m.losses, m.you]);
+
+  /** Le premier joueur aligne trois pions en cinq coups. */
+  async function winQuickly({ starter, other, s, o }: Awaited<ReturnType<typeof startGame>>) {
+    const turns: [Client, Move][] = [
+      [starter, place(`${s}-3a`, 0)], [other, place(`${o}-1a`, 8)],
+      [starter, place(`${s}-3b`, 1)], [other, place(`${o}-1b`, 7)], [starter, place(`${s}-2a`, 2)],
+    ];
+    for (const [client, m] of turns) {
+      await client.play(m);
+      const { revision } = client.room;
+      await Promise.all([starter, other].map((c) => c.until((x) => x.room.revision === revision)));
+    }
+  }
+
+  it("compte une partie entre deux membres, une seule fois et sans dévoiler les identités", async () => {
+    const profiles = [newToken(), newToken()];
+    const code = await createGroup(profiles[0], "Anna");
+    expect(await group(code, profiles[1])).toEqual({ status: "open", name: "La famille", size: 1 });
+    await post(`/api/groups/${code}/join`, profiles[1], "Boris");
+    const elsewhere = await createGroup(profiles[0], "Anna");
+
+    const match = await startGame();
+    match.clients[0].send({ type: "identify", profile: profiles[0], groups: [code, elsewhere] });
+    match.clients[1].send({ type: "identify", profile: profiles[1], groups: [code] });
+    await winQuickly(match);
+
+    const [w, l] = match.s === 0 ? ["Anna", "Boris"] : ["Boris", "Anna"];
+    await vi.waitFor(async () => expect(rows(await group(code, profiles[0]))).toEqual([
+      [w, 1, 0, 0, w === "Anna"], [l, 0, 0, 1, l === "Anna"],
+    ]));
+    expect(rows(await group(elsewhere, profiles[0]))).toEqual([["Anna", 0, 0, 0, true]]);
+    for (const p of profiles) expect(JSON.stringify(await group(code, profiles[0]))).not.toContain(p);
+    for (const c of match.clients) expect(JSON.stringify(c.messages)).not.toMatch(/profile|groups/);
+  });
+
+  it("ne compte ni un inconnu du groupe, ni une partie contre soi-même", async () => {
+    const [mine, stranger] = [newToken(), newToken()];
+    const code = await createGroup(mine, "Anna");
+    for (const second of [stranger, mine]) {
+      const match = await startGame();
+      match.clients[0].send({ type: "identify", profile: mine, groups: [code] });
+      match.clients[1].send({ type: "identify", profile: second, groups: [code] });
+      await winQuickly(match);
+    }
+    await new Promise((r) => setTimeout(r, 100));
+    expect(rows(await group(code, mine))).toEqual([["Anna", 0, 0, 0, true]]);
+  });
+
+  it("ignore un second envoi de la même partie", async () => {
+    const [a, b] = [newToken(), newToken()];
+    const code = await createGroup(a, "Anna");
+    await post(`/api/groups/${code}/join`, b, "Boris");
+    const stub = env.FRIEND_GROUP.getByName(code);
+    await stub.record("partie", [a, b], null);
+    await stub.record("partie", [a, b], null);
+    expect(rows(await group(code, a))).toEqual([["Anna", 0, 1, 0, true], ["Boris", 0, 1, 0, false]]);
+  });
+
+  it("efface les points de qui s'en va, et le groupe quand il est vide", async () => {
+    const [a, b] = [newToken(), newToken()];
+    const code = await createGroup(a, "Anna");
+    await post(`/api/groups/${code}/join`, b, "Boris");
+    await post(`/api/groups/${code}/leave`, a, "");
+    expect(rows(await group(code, b))).toEqual([["Boris", 0, 0, 0, true]]);
+    expect(await group(code, a)).toMatchObject({ status: "open" });
+    await post(`/api/groups/${code}/leave`, b, "");
+    expect(await group(code, b)).toEqual({ status: "missing" });
+  });
+
+  it("refuse une identité ou des groupes mal formés", async () => {
+    const { starter } = await startGame();
+    for (const bad of [{ profile: "x", groups: [] }, { profile: newToken(), groups: ["!"] }, { profile: newToken(), groups: Array(9).fill("ABCDEF") }]) {
+      expect(await starter.refused(JSON.stringify({ type: "identify", ...bad }))).toBe("BAD_MESSAGE");
+    }
+  });
+});
+
 describe("déconnexion et conservation", () => {
   it("prévient l'adversaire puis rend sa place au joueur qui revient", async () => {
     const { code, tokens, starter, other, s } = await startGame();

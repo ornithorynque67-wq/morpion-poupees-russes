@@ -15,6 +15,9 @@ export interface Stats {
   /** Victoires en n'ayant sorti que trois pions. */
   readonly thrifty: number;
   readonly tutorialDone: boolean;
+  readonly puzzles: number;
+  /** Jour de la dernière énigme résolue, voir `dayNumber`. */
+  readonly lastPuzzle: number | null;
   /** Parties récentes déjà comptées : un rechargement ne les recompte pas. */
   readonly counted: readonly string[];
 }
@@ -22,7 +25,7 @@ export interface Stats {
 const EMPTY_TALLY: Tally = { wins: 0, losses: 0, draws: 0 };
 export const EMPTY_STATS: Stats = {
   tallies: { easy: EMPTY_TALLY, medium: EMPTY_TALLY, hard: EMPTY_TALLY, online: EMPTY_TALLY },
-  streak: 0, bestStreak: 0, gifts: 0, thrifty: 0, tutorialDone: false, counted: [],
+  streak: 0, bestStreak: 0, gifts: 0, thrifty: 0, tutorialDone: false, puzzles: 0, lastPuzzle: null, counted: [],
 };
 const COUNTED_LIMIT = 50;
 
@@ -43,6 +46,7 @@ export const CHALLENGES: readonly Challenge[] = [
   { title: "Duel gagné", detail: "Gagner une partie à distance", goal: 1, progress: (s) => s.tallies.online.wins },
   { title: "Merci du cadeau", detail: "Gagner grâce à un dévoilement adverse", goal: 1, progress: (s) => s.gifts },
   { title: "Économe", detail: "Gagner en ne sortant que trois pions", goal: 1, progress: (s) => s.thrifty },
+  { title: "Fin limier", detail: "Résoudre cinq énigmes du jour", goal: 5, progress: (s) => s.puzzles },
   { title: "En feu", detail: "Gagner trois parties d'affilée", goal: 3, progress: (s) => s.bestStreak },
   { title: "Collectionneur", detail: "Gagner vingt parties", goal: 20, progress: totalWins },
 ];

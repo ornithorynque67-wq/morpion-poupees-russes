@@ -19,6 +19,7 @@ export function StatsPage({ onLeave }: { onLeave: () => void }) {
         <h1>Statistiques</h1>
         <dl className="figures">
           <div><dt>Victoires</dt><dd>{totalWins(stats)}</dd></div>
+          <div><dt>Énigmes résolues</dt><dd>{stats.puzzles}</dd></div>
           <div><dt>Série en cours</dt><dd>{stats.streak}</dd></div>
           <div><dt>Meilleure série</dt><dd>{stats.bestStreak}</dd></div>
         </dl>

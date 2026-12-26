@@ -1,13 +1,13 @@
-import type { JoinResult, RoomLookup } from "../shared/protocol.ts";
+import type { GroupLookup, JoinResult, RoomLookup } from "../shared/protocol.ts";
 
-async function request<T>(path: string, token: string | null, name?: string): Promise<T> {
+async function request<T>(path: string, token: string | null, body?: object): Promise<T> {
   const response = await fetch(path, {
-    method: name === undefined ? "GET" : "POST",
+    method: body === undefined ? "GET" : "POST",
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(name === undefined ? {} : { "Content-Type": "application/json" }),
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
-    body: name === undefined ? undefined : JSON.stringify({ name }),
+    body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
@@ -15,8 +15,14 @@ async function request<T>(path: string, token: string | null, name?: string): Pr
 }
 
 export const api = {
-  create: (token: string, name: string) => request<{ code: string }>("/api/games", token, name),
+  create: (token: string, name: string) => request<{ code: string }>("/api/games", token, { name }),
   lookup: (code: string, token: string | null) => request<RoomLookup>(`/api/games/${code}`, token),
   join: (code: string, token: string, name: string) =>
-    request<{ result: JoinResult }>(`/api/games/${code}/join`, token, name),
+    request<{ result: JoinResult }>(`/api/games/${code}/join`, token, { name }),
+  createGroup: (profile: string, group: string, name: string) =>
+    request<{ code: string }>("/api/groups", profile, { group, name }),
+  lookupGroup: (code: string, profile: string) => request<GroupLookup>(`/api/groups/${code}`, profile),
+  joinGroup: (code: string, profile: string, name: string) =>
+    request<{ result: JoinResult }>(`/api/groups/${code}/join`, profile, { name }),
+  leaveGroup: (code: string, profile: string) => request<{ result: "left" }>(`/api/groups/${code}/leave`, profile, {}),
 };

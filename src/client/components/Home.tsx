@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { Level } from "../../ai/search.ts";
+import { dayNumber, puzzleOfDay } from "../../puzzle/puzzle.ts";
 import { CODE_LENGTH, isValidCode, normalizeCode } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { useInstall } from "../install.ts";
@@ -20,6 +21,8 @@ export function Home({ onOpen, onGo, badLink }: HomeProps) {
   const [mode, setMode] = useState<"menu" | "create" | "join" | "solo">("menu");
   const last = session.lastGame();
   const install = useInstall();
+  const today = dayNumber(new Date());
+  const solvedToday = session.stats().lastPuzzle === today;
 
   return (
     <main className="home">
@@ -35,10 +38,14 @@ export function Home({ onOpen, onGo, badLink }: HomeProps) {
           <button className="button primary" onClick={() => setMode("create")}>Créer une partie</button>
           <button className="button" onClick={() => setMode("join")}>Rejoindre une partie</button>
           <button className="button" onClick={() => setMode("solo")}>Jouer contre l'ordinateur</button>
+          <button className="button" onClick={() => onGo("/enigme")}>
+            Énigme du jour<span className="button-hint">{solvedToday ? "Résolue, à demain !" : `Gagnez en ${puzzleOfDay(today).moves} coups`}</span>
+          </button>
           {last && <button className="button quiet" onClick={() => onOpen(last)}>Reprendre la partie {last}</button>}
           <div className="extras">
             <button className="button quiet" onClick={() => onGo("/tutoriel")}>Tutoriel</button>
             <RulesButton className="button quiet" />
+            <button className="button quiet" onClick={() => onGo("/amis")}>Classement entre amis</button>
             <button className="button quiet" onClick={() => onGo("/statistiques")}>Statistiques et défis</button>
             {install && <button className="button quiet" onClick={install}>Installer l'application</button>}
           </div>

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { isMuted, onMuteChange, setMuted } from "../sound.ts";
 import { RulesButton } from "./Rules.tsx";
 
 /** Message bref qui disparaît seul. */
@@ -23,12 +24,18 @@ interface ShellProps {
 
 /** Cadre commun aux parties à distance et contre l'ordinateur. */
 export function Shell({ title, toast, onLeave, children }: ShellProps) {
+  const muted = useSyncExternalStore(onMuteChange, isMuted);
   return (
     <div className="room">
       <header className="topbar">
         <button className="link" onClick={onLeave}>Accueil</button>
         <span className="topbar-code">{title}</span>
-        <RulesButton className="link" />
+        <span className="topbar-end">
+          <button className="link" onClick={() => setMuted(!muted)} aria-pressed={!muted} aria-label="Sons et vibrations">
+            {muted ? "🔇" : "🔊"}
+          </button>
+          <RulesButton className="link" />
+        </span>
       </header>
       {children}
       <div className="toast-zone" role="alert">{toast && <p key={toast.id} className="toast">{toast.text}</p>}</div>

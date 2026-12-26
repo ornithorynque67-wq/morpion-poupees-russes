@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { addWin, applyMove, createGame, opponentOf } from "../engine/rules.ts";
-import type { GameState, Seat } from "../engine/types.ts";
+import type { GameState, Result, Seat } from "../engine/types.ts";
 import { toView } from "../engine/view.ts";
 import {
   CLOSE_EXPIRED, CLOSE_UNAUTHORIZED, PING, PONG, WS_PROTOCOL,
@@ -18,6 +18,9 @@ export const ROOM_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 interface Player {
   readonly token: string;
   readonly name: string;
+  /** Identité et groupes pour les classements, s'il en a. */
+  readonly profile?: string;
+  readonly groups?: readonly string[];
 }
 
 interface Room {
@@ -143,6 +146,14 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private handle(room: Room, seat: Seat, socket: WebSocket, message: ClientMessage): void {
+    if (message.type === "identify") {
+      const { profile, groups } = message;
+      const [host, guest] = room.players;
+      return this.save({
+        ...room,
+        players: seat === 0 ? [{ ...host, profile, groups }, guest] : [host, guest && { ...guest, profile, groups }],
+      });
+    }
     if (!room.game) return send(socket, { type: "error", code: "NO_GAME" });
 
     if (message.type === "reaction") {
@@ -163,6 +174,7 @@ export class GameRoom extends DurableObject<Env> {
       }
       const outcome = applyMove(room.game, seat, message.move);
       if (!outcome.ok) return send(socket, { type: "error", code: outcome.error });
+      if (outcome.state.result) this.ctx.waitUntil(this.report(room, outcome.state.result));
       return this.commit({
         ...room,
         game: outcome.state,
@@ -182,6 +194,26 @@ export class GameRoom extends DurableObject<Env> {
       revision: room.revision + 1,
       rematch: [false, false],
     });
+  }
+
+  /** Compte la partie dans les groupes que les deux joueurs ont en commun. */
+  private async report(room: Room, result: Result): Promise<void> {
+    const [host, guest] = room.players;
+    if (!host.profile || !guest?.profile) return;
+    const profiles = [host.profile, guest.profile] as const;
+    const winner = result.kind === "win" ? result.winner : null;
+    // La date distingue une partie d'une autre qui réutiliserait plus tard le même code.
+    const gameKey = `${room.code}:${room.revision}:${Date.now()}`;
+    for (const code of host.groups?.filter((g) => guest.groups?.includes(g)) ?? []) {
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          await this.env.FRIEND_GROUP.getByName(code).record(gameKey, profiles, winner);
+          break;
+        } catch (error) {
+          console.error(`classement ${code}, essai ${attempt}`, error);
+        }
+      }
+    }
   }
 
   private onSocketGone(gone: WebSocket): void {

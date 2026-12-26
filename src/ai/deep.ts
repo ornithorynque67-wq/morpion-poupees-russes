@@ -53,12 +53,26 @@ function toggle(index: number, cell: number): void {
 // Mémoire des positions déjà étudiées.
 const TABLE_BITS = 20;
 const TABLE_MASK = (1 << TABLE_BITS) - 1;
-const tableKey = new Int32Array(1 << TABLE_BITS);
-const tableScore = new Int32Array(1 << TABLE_BITS);
-const tableMove = new Int16Array(1 << TABLE_BITS);
-const tableDepth = new Int8Array(1 << TABLE_BITS);
+let tableKey = new Int32Array(0);
+let tableScore = new Int32Array(0);
+let tableMove = new Int16Array(0);
+let tableDepth = new Int8Array(0);
 /** 0 : vide, 1 : exact, 2 : au moins, 3 : au plus. */
-const tableKind = new Uint8Array(1 << TABLE_BITS);
+let tableKind = new Uint8Array(0);
+
+/** Réservée au premier calcul : importer ce fichier ne doit rien coûter. */
+function clearTable(): void {
+  if (tableKind.length > 0) {
+    tableKind.fill(0);
+    return;
+  }
+  const size = 1 << TABLE_BITS;
+  tableKey = new Int32Array(size);
+  tableScore = new Int32Array(size);
+  tableMove = new Int16Array(size);
+  tableDepth = new Int8Array(size);
+  tableKind = new Uint8Array(size);
+}
 
 /** Un coup : taille (2 bits), départ (4 bits, 9 = réserve), arrivée (4 bits). */
 const encode = (size: number, from: number, to: number) => ((size - 1) << 8) | (from << 4) | to;
@@ -247,7 +261,7 @@ export function deepSearch(state: GameState, budgetMs: number, maxDepth = 40): D
     nearDraw.add(`${hash1},${hash2}`);
   }
   const seat = loadKey(positionKey(state.board, state.turn));
-  tableKind.fill(0);
+  clearTable();
   success.forEach((table) => table.fill(0));
   nodes = 0;
   deadline = performance.now() + budgetMs;

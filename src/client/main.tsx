@@ -5,6 +5,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { listenForInstall } from "./install.ts";
+import { prepareSound } from "./sound.ts";
 
 listenForInstall();
+prepareSound();
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

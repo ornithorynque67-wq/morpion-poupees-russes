@@ -7,6 +7,7 @@ Jeu à deux joueurs, à distance et en temps réel, inspiré de Gobblet.
 | Dossier | Rôle |
 | --- | --- |
 | `src/engine` | Règles du jeu : fonctions pures, sans réseau ni interface. |
+| `src/puzzle` | Énigme du jour : banque de positions fabriquée par `scripts/make-puzzles.ts`. |
 | `src/ai` | Ordinateur : recherche des coups, exécutée dans le navigateur (Web Worker). |
 | `src/shared` | Messages échangés entre le navigateur et le serveur. |
 | `src/worker` | Serveur Cloudflare : une instance `GameRoom` (Durable Object) et sa base SQLite par partie. |
@@ -23,6 +24,12 @@ Le serveur est la seule autorité : il valide chaque coup, l'enregistre, puis en
    ni une ligne du joueur, ni un blocage sur la case d'arrivée n'y change rien.
 3. Sinon le pion est posé, et l'on cherche une ligne du joueur.
 4. Sinon la partie est nulle si la même position (pions cachés et trait compris) apparaît pour la troisième fois.
+
+### Classement entre amis
+
+Un groupe (`FriendGroup`) a un code, sans compte ni adresse e-mail. Chaque appareil a une identité secrète,
+connue du serveur seul. Quand une partie à distance se termine, `GameRoom` la signale aux groupes que les deux
+joueurs ont en commun : un navigateur ne peut donc pas s'attribuer de points. Un groupe inactif un an est effacé.
 
 Le premier joueur est tiré au sort, puis on alterne à chaque revanche.
 

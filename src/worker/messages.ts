@@ -1,4 +1,4 @@
-import { REACTIONS, type ClientMessage } from "../shared/protocol.ts";
+import { isValidCode, MAX_GROUPS, REACTIONS, TOKEN_PATTERN, type ClientMessage } from "../shared/protocol.ts";
 
 const MAX_MESSAGE_LENGTH = 512;
 
@@ -14,6 +14,13 @@ export function parseClientMessage(raw: string | ArrayBuffer): ClientMessage | n
   if (data?.type === "rematch") return { type: "rematch" };
   if (data?.type === "reaction") {
     return REACTIONS.includes(data.reaction) ? { type: "reaction", reaction: data.reaction } : null;
+  }
+  if (data?.type === "identify") {
+    const { profile, groups } = data;
+    if (typeof profile !== "string" || !TOKEN_PATTERN.test(profile)) return null;
+    if (!Array.isArray(groups) || groups.length > MAX_GROUPS) return null;
+    if (!groups.every((g) => typeof g === "string" && isValidCode(g))) return null;
+    return { type: "identify", profile, groups: [...new Set(groups)] };
   }
   if (data?.type !== "move" || typeof data.revision !== "number") return null;
 

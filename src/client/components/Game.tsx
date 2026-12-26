@@ -4,6 +4,7 @@ import type { Move, Piece, Seat } from "../../engine/types.ts";
 import type { GameView } from "../../engine/view.ts";
 import type { Reaction, RoomView } from "../../shared/protocol.ts";
 import { COMPUTER_NAME, ERROR_TEXT, ofPlayer } from "../text.ts";
+import { useGameSounds } from "../useGameSounds.ts";
 import { usePieceMotion } from "../usePieceMotion.ts";
 import type { SeenReaction } from "../useRoom.ts";
 import { Board } from "./Board.tsx";
@@ -23,10 +24,12 @@ interface GameProps {
   onReact?: (reaction: Reaction) => void;
   /** Remplace l'indicateur de tour. */
   banner?: ReactNode;
+  /** Pions recouverts à montrer en miniature (énigmes seulement). */
+  under?: readonly (readonly Piece[])[];
 }
 
 export function Game(props: GameProps) {
-  const { room, game, locked, onPlay, onRematch, notify, reaction, onReact, banner } = props;
+  const { room, game, locked, onPlay, onRematch, notify, reaction, onReact, banner, under } = props;
   const { you, revision } = room;
   const them = opponentOf(you);
   const myTurn = !game.result && game.turn === you;
@@ -34,6 +37,8 @@ export function Game(props: GameProps) {
 
   const root = useRef<HTMLElement>(null);
   usePieceMotion(root, revision, game.lastMove?.pieceId ?? null);
+
+  useGameSounds(game, revision, you, reaction ?? null);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => setSelectedId(null), [revision]);
@@ -80,7 +85,7 @@ export function Game(props: GameProps) {
       {celebrating && <Confetti key={revision} />}
       {banner ?? <Status room={room} game={game} hasSelection={selected !== null} onRematch={onRematch} />}
       {panel(them)}
-      <Board game={game} revision={revision} selectedId={selectedId} targets={targets} onCell={onCell} />
+      <Board game={game} revision={revision} selectedId={selectedId} targets={targets} under={under} onCell={onCell} />
       {panel(you)}
     </main>
   );

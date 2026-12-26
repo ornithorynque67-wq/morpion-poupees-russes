@@ -8,6 +8,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+import { applyMove } from "../src/engine/rules.ts";
+import { dayNumber, judge, loadPosition, puzzleOfDay, solutions } from "../src/puzzle/puzzle.ts";
 import { createRequire } from "node:module";
 
 // Installé à part (npx playwright install chromium) : voir le README.
@@ -55,6 +57,17 @@ try {
   const anna = await device({ viewport: { width: 1280, height: 800 } });
   const boris = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
+  await anna.goto(`${base}/amis`);
+  await anna.getByLabel("Nom du groupe").fill("La famille");
+  await anna.getByLabel("Votre prénom ou pseudo").fill("Anna");
+  await anna.getByRole("button", { name: "Créer le groupe" }).click();
+  const group = await anna.locator(".big-code").innerText();
+  await boris.goto(`${base}/amis/${group}`);
+  await boris.getByLabel("Votre prénom ou pseudo").fill("Boris");
+  await boris.getByRole("button", { name: "Rejoindre le groupe" }).click();
+  await boris.locator(".is-you", { hasText: "Boris" }).waitFor();
+  step("création d'un groupe d'amis, rejoint avec son lien");
+
   await anna.goto(base);
   await shot(anna, "1-accueil");
   await anna.getByRole("button", { name: "Créer une partie" }).click();
@@ -74,6 +87,11 @@ try {
   step(`création et arrivée du deuxième joueur avec le code ${code}`);
 
   const solo = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await solo.addInitScript(() => {
+    window.notes = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.notes++; return start.apply(this, args); };
+  });
   await solo.goto(base);
   await solo.getByRole("button", { name: "Jouer contre l'ordinateur" }).click();
   await shot(solo, "8-niveaux");
@@ -89,6 +107,23 @@ try {
   await solo.reload();
   await placed(solo, 0).first().waitFor();
   await shot(solo, "9-solo");
+  const notes = () => solo.evaluate(() => window.notes);
+  const playAnywhere = async () => {
+    await solo.getByText("À vous de jouer").waitFor();
+    await solo.locator(".panel-you .slot[data-piece]").last().click();
+    await solo.locator(".cell.is-target").first().click();
+    await solo.getByText("Il réfléchit").waitFor();
+  };
+  assert.equal(await notes(), 0);
+  await playAnywhere();
+  assert.ok((await notes()) > 0);
+  await solo.getByRole("button", { name: "Sons et vibrations" }).click();
+  await solo.goto(base);
+  await solo.getByRole("button", { name: "Jouer contre l'ordinateur" }).click();
+  await solo.getByRole("button", { name: /^Facile/ }).click();
+  await playAnywhere();
+  assert.equal(await notes(), 0);
+  step("les coups font du son, sauf en mode muet, qui reste mémorisé");
   await solo.context().close();
   step("contre l'ordinateur : il répond, et la partie survit au rechargement");
 
@@ -121,11 +156,34 @@ try {
   await pupil.getByRole("button", { name: "Terminer" }).click();
   await shot(pupil, "14-accueil");
   await pupil.getByRole("button", { name: "Statistiques et défis" }).click();
-  await pupil.getByText("1 sur 9").waitFor();
+  await pupil.getByText("1 sur 10").waitFor();
   assert.ok((await pupil.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
   if (SHOTS) await pupil.screenshot({ path: join(SHOTS, "15-stats.png"), fullPage: true });
   await pupil.context().close();
   step("tutoriel complet, défi enregistré dans les statistiques");
+
+  const thinker = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await thinker.goto(base);
+  await thinker.getByRole("button", { name: /Énigme du jour/ }).click();
+  await thinker.locator(".board").waitFor();
+  await shot(thinker, "16-enigme");
+  const puzzle = puzzleOfDay(dayNumber(new Date()));
+  let puzzleGame = loadPosition(puzzle.position);
+  for (let left = puzzle.moves; left > 0 && !puzzleGame.result; left--) {
+    const move = solutions(puzzleGame, left)[0];
+    await thinker.locator(`.game [data-piece="${move.pieceId}"]`).click();
+    await cell(thinker, move.to).click();
+    const verdict = judge(puzzleGame, move, left);
+    puzzleGame = verdict.state;
+    if (verdict.kind === "solved") break;
+    puzzleGame = applyMove(puzzleGame, 1, verdict.reply).state;
+    if (!puzzleGame.result) await thinker.getByText(left === 2 ? "Gagnez maintenant" : `Gagnez en ${left - 1} coups`).waitFor();
+  }
+  await thinker.getByText("Résolue !").waitFor();
+  await thinker.getByRole("button", { name: "Accueil" }).click();
+  await thinker.getByText("Résolue, à demain !").waitFor();
+  await thinker.context().close();
+  step("énigme du jour résolue et enregistrée");
 
   const late = await device({});
   await late.goto(`${base}/p/${code}`);
@@ -220,6 +278,17 @@ try {
   await title(second).filter({ hasText: "Vous avez gagné !" }).waitFor();
   await first.getByText("Trois pions alignés.").waitFor();
   step("victoire classique en diagonale");
+
+  const board = await anna.context().newPage();
+  await board.setViewportSize({ width: 390, height: 844 });
+  await board.goto(`${base}/amis/${group}`);
+  const table = board.locator(".ranking tbody tr");
+  await table.first().waitFor();
+  assert.match((await table.first().innerText()).replace(/\s+/g, " "), new RegExp(`🥇 ?${names[0]}.* 6 2 0 0`));
+  assert.match((await table.last().innerText()).replace(/\s+/g, " "), new RegExp(`${names[1]}.* 0 0 0 2`));
+  await shot(board, "17-classement");
+  await board.close();
+  step("les deux victoires comptent dans le classement du groupe");
 
   await second.context().close();
   await first.getByText("déconnecté").waitFor();
