@@ -91,6 +91,17 @@ try {
   await solo.context().close();
   step("contre l'ordinateur : il répond, et la partie survit au rechargement");
 
+  const unlucky = await device({});
+  let misses = 0;
+  await unlucky.route("**/assets/index*.js", (route) =>
+    misses++ < 2 ? route.fulfill({ contentType: "text/html", body: "<!doctype html>" }) : route.continue());
+  await unlucky.goto(`${base}/p/${code}`);
+  await unlucky.getByRole("heading", { name: "Partie complète" }).waitFor();
+  assert.equal(misses, 3);
+  await unlucky.waitForFunction(() => location.hash === "");
+  await unlucky.context().close();
+  step("un fichier manquant pendant une mise en ligne : la page se recharge seule");
+
   const late = await device({});
   await late.goto(`${base}/p/${code}`);
   await late.getByRole("heading", { name: "Partie complète" }).waitFor();

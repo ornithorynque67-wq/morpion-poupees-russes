@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Level } from "../ai/search.ts";
 import type { ThinkRequest } from "../ai/worker.ts";
+// Intégré au fichier principal : une mise en ligne ne peut pas le faire disparaître en pleine partie.
+import ThinkWorker from "../ai/worker.ts?worker&inline";
 import { applyMove, createGame, opponentOf } from "../engine/rules.ts";
 import type { GameState, Move, MoveError, Seat } from "../engine/types.ts";
 import { toView } from "../engine/view.ts";
@@ -36,7 +38,7 @@ export function useSolo(onError: (error: MoveError) => void) {
     if (game.result || game.turn !== COMPUTER) return;
     const startedAt = performance.now();
     let timer = 0;
-    const thinker = new Worker(new URL("../ai/worker.ts", import.meta.url), { type: "module" });
+    const thinker = new ThinkWorker();
     thinker.onmessage = ({ data: move }: MessageEvent<Move>) => {
       timer = window.setTimeout(() => {
         const outcome = applyMove(game, COMPUTER, move);
