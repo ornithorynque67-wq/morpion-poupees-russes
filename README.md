@@ -57,6 +57,11 @@ npm run deploy
 
 La seconde commande affiche l'adresse publique en `workers.dev`.
 
+## Installation sur téléphone
+
+Le site s'installe comme une application (`public/manifest.webmanifest`). Sur Android, ouvrez-le dans Chrome
+puis touchez « Installer l'application » sur l'accueil. Le bouton n'apparaît que si le navigateur le permet.
+
 ## Bon à savoir
 
 - La place d'un joueur est liée à un jeton secret gardé dans son navigateur. S'il efface ses données de

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { CODE_LENGTH, isValidCode, normalizeCode } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
+import { useInstall } from "../install.ts";
 import { newToken, session } from "../session.ts";
 import { Doll } from "./Doll.tsx";
 import { NameField } from "./NameField.tsx";
@@ -9,6 +10,7 @@ import { RulesButton } from "./Rules.tsx";
 export function Home({ onOpen, badLink }: { onOpen: (code: string) => void; badLink: boolean }) {
   const [mode, setMode] = useState<"menu" | "create" | "join">("menu");
   const last = session.lastGame();
+  const install = useInstall();
 
   return (
     <main className="home">
@@ -24,6 +26,7 @@ export function Home({ onOpen, badLink }: { onOpen: (code: string) => void; badL
           <button className="button primary" onClick={() => setMode("create")}>Créer une partie</button>
           <button className="button" onClick={() => setMode("join")}>Rejoindre une partie</button>
           {last && <button className="button quiet" onClick={() => onOpen(last)}>Reprendre la partie {last}</button>}
+          {install && <button className="button quiet" onClick={install}>Installer l'application</button>}
           <RulesButton className="button quiet" />
         </div>
       )}
