@@ -10,7 +10,8 @@ export function useToast() {
     const timer = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(timer);
   }, [toast]);
-  return { toast, notify };
+  const clear = useCallback(() => setToast(null), []);
+  return { toast, notify, clear };
 }
 
 interface ShellProps {

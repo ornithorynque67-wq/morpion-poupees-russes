@@ -1,4 +1,4 @@
-import type { ClientMessage } from "../shared/protocol.ts";
+import { REACTIONS, type ClientMessage } from "../shared/protocol.ts";
 
 const MAX_MESSAGE_LENGTH = 512;
 
@@ -12,6 +12,9 @@ export function parseClientMessage(raw: string | ArrayBuffer): ClientMessage | n
     return null;
   }
   if (data?.type === "rematch") return { type: "rematch" };
+  if (data?.type === "reaction") {
+    return REACTIONS.includes(data.reaction) ? { type: "reaction", reaction: data.reaction } : null;
+  }
   if (data?.type !== "move" || typeof data.revision !== "number") return null;
 
   const { kind, pieceId, to } = data.move ?? {};

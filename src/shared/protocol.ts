@@ -5,6 +5,10 @@ export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_LENGTH = 6;
 export const NAME_MAX_LENGTH = 16;
 
+/** Réactions que les joueurs peuvent s'envoyer. */
+export const REACTIONS = ["😂", "😱", "👏", "🤔", "😭", "👋"] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
 /** Sous-protocole WebSocket ; le jeton du joueur est transmis juste après. */
 export const WS_PROTOCOL = "morpion";
 export const PING = "ping";
@@ -28,16 +32,20 @@ export interface RoomView {
   /** Augmente à chaque coup et à chaque nouvelle manche. */
   readonly revision: number;
   readonly rematch: readonly [boolean, boolean];
+  /** Manches gagnées par chacun depuis le début de la partie. */
+  readonly score: readonly [number, number];
 }
 
 export type ClientMessage =
   | { readonly type: "move"; readonly revision: number; readonly move: Move }
-  | { readonly type: "rematch" };
+  | { readonly type: "rematch" }
+  | { readonly type: "reaction"; readonly reaction: Reaction };
 
 export type ServerErrorCode = MoveError | "STALE" | "NO_GAME" | "BAD_MESSAGE";
 
 export type ServerMessage =
   | { readonly type: "state"; readonly room: RoomView }
+  | { readonly type: "reaction"; readonly seat: Seat; readonly reaction: Reaction }
   | { readonly type: "error"; readonly code: ServerErrorCode };
 
 /** Réponse à « que puis-je faire de ce code ? ». */

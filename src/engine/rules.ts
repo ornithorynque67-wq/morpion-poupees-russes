@@ -1,5 +1,5 @@
 import type {
-  GameState, Line, Move, MoveError, MoveOutcome, Piece, Seat, Size, Stack,
+  GameState, Line, Move, MoveError, MoveOutcome, Piece, Result, Seat, Size, Stack,
 } from "./types.ts";
 
 export const CELL_COUNT = 9;
@@ -14,6 +14,12 @@ export const LINES: readonly Line[] = [
 export const opponentOf = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 
 export const topOf = (stack: Stack): Piece | null => stack[stack.length - 1] ?? null;
+
+/** Score mis à jour après une manche ; un nul ne rapporte rien. */
+export const addWin = (score: readonly [number, number], result: Result | null): readonly [number, number] =>
+  result?.kind === "win"
+    ? [score[0] + Number(result.winner === 0), score[1] + Number(result.winner === 1)]
+    : score;
 
 /** Un pion va sur une case vide ou recouvre un pion strictement plus petit. */
 export const canLandOn = (piece: Piece, visible: Piece | null): boolean =>

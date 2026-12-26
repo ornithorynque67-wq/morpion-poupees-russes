@@ -1,6 +1,6 @@
 import type { Level } from "../ai/search.ts";
 import type { Size } from "../engine/types.ts";
-import type { ServerErrorCode } from "../shared/protocol.ts";
+import type { RoomView, ServerErrorCode } from "../shared/protocol.ts";
 
 export const SIZE_NAMES: Record<Size, string> = { 1: "petit", 2: "moyen", 3: "grand" };
 export const COLOR_NAMES = ["rouge", "or"] as const;
@@ -11,6 +11,13 @@ export const COMPUTER_NAME = "L'ordinateur";
 export function ofPlayer(name: string): string {
   if (name === COMPUTER_NAME) return "de l'ordinateur";
   return /^[aeiouyàâäéèêëîïôöùûü]/i.test(name) ? `d'${name}` : `de ${name}`;
+}
+
+/** « Anna 2 – 1 Boris », ou null tant qu'aucune manche n'est gagnée. */
+export function scoreText({ you, players, score }: RoomView): string | null {
+  const them = you === 0 ? 1 : 0;
+  if (score[0] + score[1] === 0) return null;
+  return `${players[you]?.name} ${score[you]} – ${score[them]} ${players[them]?.name}`;
 }
 
 export const ERROR_TEXT: Record<ServerErrorCode, string> = {

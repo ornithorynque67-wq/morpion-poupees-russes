@@ -12,11 +12,11 @@ import { RulesButton } from "./Rules.tsx";
 
 interface HomeProps {
   onOpen: (code: string) => void;
-  onSolo: () => void;
+  onGo: (path: string) => void;
   badLink: boolean;
 }
 
-export function Home({ onOpen, onSolo, badLink }: HomeProps) {
+export function Home({ onOpen, onGo, badLink }: HomeProps) {
   const [mode, setMode] = useState<"menu" | "create" | "join" | "solo">("menu");
   const last = session.lastGame();
   const install = useInstall();
@@ -36,13 +36,17 @@ export function Home({ onOpen, onSolo, badLink }: HomeProps) {
           <button className="button" onClick={() => setMode("join")}>Rejoindre une partie</button>
           <button className="button" onClick={() => setMode("solo")}>Jouer contre l'ordinateur</button>
           {last && <button className="button quiet" onClick={() => onOpen(last)}>Reprendre la partie {last}</button>}
-          {install && <button className="button quiet" onClick={install}>Installer l'application</button>}
-          <RulesButton className="button quiet" />
+          <div className="extras">
+            <button className="button quiet" onClick={() => onGo("/tutoriel")}>Tutoriel</button>
+            <RulesButton className="button quiet" />
+            <button className="button quiet" onClick={() => onGo("/statistiques")}>Statistiques et défis</button>
+            {install && <button className="button quiet" onClick={install}>Installer l'application</button>}
+          </div>
         </div>
       )}
       {mode === "create" && <CreateForm onOpen={onOpen} onBack={() => setMode("menu")} />}
       {mode === "join" && <JoinForm onOpen={onOpen} onBack={() => setMode("menu")} />}
-      {mode === "solo" && <LevelChoice onSolo={onSolo} onBack={() => setMode("menu")} />}
+      {mode === "solo" && <LevelChoice onSolo={() => onGo("/solo")} onBack={() => setMode("menu")} />}
     </main>
   );
 }

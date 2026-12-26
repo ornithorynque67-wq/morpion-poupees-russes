@@ -3,6 +3,8 @@ import { isValidCode, normalizeCode } from "../shared/protocol.ts";
 import { Entrance } from "./components/Entrance.tsx";
 import { Home } from "./components/Home.tsx";
 import { Solo } from "./components/Solo.tsx";
+import { StatsPage } from "./components/StatsPage.tsx";
+import { Tutorial } from "./components/Tutorial.tsx";
 
 const codeFromPath = (path: string) => {
   const match = /^\/p\/([^/]+)\/?$/.exec(path);
@@ -25,8 +27,10 @@ export function App() {
   }, []);
 
   if (path === "/solo") return <Solo onLeave={() => go("/")} />;
+  if (path === "/tutoriel") return <Tutorial onLeave={() => go("/")} />;
+  if (path === "/statistiques") return <StatsPage onLeave={() => go("/")} />;
   const code = codeFromPath(path);
   return code !== null && isValidCode(code)
     ? <Entrance key={code} code={code} onLeave={() => go("/")} />
-    : <Home onOpen={(next) => go(`/p/${next}`)} onSolo={() => go("/solo")} badLink={code !== null} />;
+    : <Home onOpen={(next) => go(`/p/${next}`)} onGo={go} badLink={code !== null} />;
 }

@@ -155,13 +155,37 @@ describe("partie en temps réel", () => {
       expect(c.room.game!.inHand?.id).toBe(`${s}-3a`);
     }
 
+    expect(starter.room.score[o]).toBe(1);
+    expect(starter.room.score[s]).toBe(0);
+
     starter.send({ type: "rematch" });
     await other.until((c) => c.room.rematch[s]);
     expect(other.room.game!.result).not.toBeNull();
     other.send({ type: "rematch" });
     await starter.until((c) => c.room.game!.result === null);
+    expect(starter.room.score[o]).toBe(1);
     expect(starter.room.game!.turn).toBe(o);
     expect(starter.room.game!.reserves[0]).toHaveLength(6);
+  });
+});
+
+describe("réactions", () => {
+  const received = (c: Client) => c.messages.filter((m) => m.type === "reaction");
+
+  it("sont transmises aux deux joueurs, en limitant les envois répétés", async () => {
+    const { starter, other, o } = await startGame();
+    for (let i = 0; i < 5; i++) other.send({ type: "reaction", reaction: "👏" });
+    await starter.until((c) => received(c).length);
+    // Une réponse à un autre message prouve que les cinq envois ont été traités.
+    await other.refused("{");
+    expect(received(starter)).toEqual([{ type: "reaction", seat: o, reaction: "👏" }]);
+    expect(received(other)).toHaveLength(1);
+  });
+
+  it("refusent tout autre texte", async () => {
+    const { starter, other } = await startGame();
+    expect(await other.refused('{"type":"reaction","reaction":"insulte"}')).toBe("BAD_MESSAGE");
+    expect(received(starter)).toEqual([]);
   });
 });
 

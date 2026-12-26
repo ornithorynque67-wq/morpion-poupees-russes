@@ -68,6 +68,7 @@ puis touchez « Installer l'application » sur l'accueil. Le bouton n'apparaît 
 
 ## Bon à savoir
 
+- Statistiques, défis et partie contre l'ordinateur sont enregistrés sur l'appareil, pas sur le serveur.
 - La place d'un joueur est liée à un jeton secret gardé dans son navigateur. S'il efface ses données de
   navigation, il ne peut plus reprendre la partie.
 - Une partie sans activité pendant sept jours est effacée (`ROOM_LIFETIME_MS`).

@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { applyMove, createGame, opponentOf } from "../engine/rules.ts";
+import { addWin, applyMove, createGame, opponentOf } from "../engine/rules.ts";
 import type { GameState, Seat } from "../engine/types.ts";
 import { toView } from "../engine/view.ts";
 import {
@@ -11,6 +11,8 @@ import { parseClientMessage } from "./messages.ts";
 const PRESENCE_CHECK_MS = 30_000;
 /** Au-delà d'une minute : les navigateurs ralentissent les onglets en arrière-plan. */
 const SILENCE_LIMIT_MS = 75_000;
+/** Au plus une réaction par joueur dans cet intervalle. */
+const REACTION_INTERVAL_MS = 600;
 export const ROOM_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 
 interface Player {
@@ -25,11 +27,15 @@ interface Room {
   readonly starter: Seat;
   readonly revision: number;
   readonly rematch: readonly [boolean, boolean];
+  readonly score: readonly [number, number];
   readonly lastActivity: number;
 }
 
 /** Une partie. Seule autorité sur son état : les navigateurs n'envoient que des intentions. */
 export class GameRoom extends DurableObject<Env> {
+  /** Perdu si l'instance s'endort, sans conséquence. */
+  private readonly lastReaction: [number, number] = [0, 0];
+
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
@@ -45,6 +51,7 @@ export class GameRoom extends DurableObject<Env> {
       starter: crypto.getRandomValues(new Uint8Array(1))[0] % 2 === 0 ? 0 : 1,
       revision: 0,
       rematch: [false, false],
+      score: [0, 0],
       lastActivity: Date.now(),
     });
     return true;
@@ -138,6 +145,16 @@ export class GameRoom extends DurableObject<Env> {
   private handle(room: Room, seat: Seat, socket: WebSocket, message: ClientMessage): void {
     if (!room.game) return send(socket, { type: "error", code: "NO_GAME" });
 
+    if (message.type === "reaction") {
+      const now = Date.now();
+      if (now - this.lastReaction[seat] < REACTION_INTERVAL_MS) return;
+      this.lastReaction[seat] = now;
+      for (const target of this.openSockets()) {
+        send(target, { type: "reaction", seat, reaction: message.reaction });
+      }
+      return;
+    }
+
     if (message.type === "move") {
       // Un coup calculé sur un état périmé (doublon, reconnexion) n'est jamais joué.
       if (message.revision !== room.revision) {
@@ -146,7 +163,12 @@ export class GameRoom extends DurableObject<Env> {
       }
       const outcome = applyMove(room.game, seat, message.move);
       if (!outcome.ok) return send(socket, { type: "error", code: outcome.error });
-      return this.commit({ ...room, game: outcome.state, revision: room.revision + 1 });
+      return this.commit({
+        ...room,
+        game: outcome.state,
+        revision: room.revision + 1,
+        score: addWin(room.score, outcome.state.result),
+      });
     }
 
     if (!room.game.result) return;
@@ -168,7 +190,9 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private load(): Room | null {
-    return this.ctx.storage.kv.get<Room>("room") ?? null;
+    const room = this.ctx.storage.kv.get<Room>("room");
+    // Les parties créées avant l'ajout du score n'en ont pas.
+    return room ? { ...room, score: room.score ?? [0, 0] } : null;
   }
 
   private save(room: Room): void {
@@ -210,6 +234,7 @@ export class GameRoom extends DurableObject<Env> {
       game: room.game && toView(room.game),
       revision: room.revision,
       rematch: room.rematch,
+      score: room.score,
     };
   }
 }

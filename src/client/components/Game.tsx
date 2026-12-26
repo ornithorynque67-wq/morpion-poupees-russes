@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canLandOn, opponentOf } from "../../engine/rules.ts";
 import type { Move, Piece, Seat } from "../../engine/types.ts";
 import type { GameView } from "../../engine/view.ts";
-import type { RoomView } from "../../shared/protocol.ts";
+import type { Reaction, RoomView } from "../../shared/protocol.ts";
 import { COMPUTER_NAME, ERROR_TEXT, ofPlayer } from "../text.ts";
 import { usePieceMotion } from "../usePieceMotion.ts";
+import type { SeenReaction } from "../useRoom.ts";
 import { Board } from "./Board.tsx";
+import { Confetti } from "./Confetti.tsx";
 import { PlayerPanel } from "./PlayerPanel.tsx";
 
 interface GameProps {
@@ -14,11 +16,17 @@ interface GameProps {
   /** Coup en cours d'envoi ou connexion perdue. */
   locked: boolean;
   onPlay: (move: Move, revision: number) => void;
-  onRematch: () => void;
+  onRematch?: () => void;
   notify: (text: string) => void;
+  reaction?: SeenReaction | null;
+  /** Absent hors des parties à distance. */
+  onReact?: (reaction: Reaction) => void;
+  /** Remplace l'indicateur de tour. */
+  banner?: ReactNode;
 }
 
-export function Game({ room, game, locked, onPlay, onRematch, notify }: GameProps) {
+export function Game(props: GameProps) {
+  const { room, game, locked, onPlay, onRematch, notify, reaction, onReact, banner } = props;
   const { you, revision } = room;
   const them = opponentOf(you);
   const myTurn = !game.result && game.turn === you;
@@ -29,6 +37,11 @@ export function Game({ room, game, locked, onPlay, onRematch, notify }: GameProp
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => setSelectedId(null), [revision]);
+
+  // Fêter une victoire obtenue sous nos yeux, pas une partie rouverte déjà finie.
+  const [openedFinished] = useState(game.result && revision);
+  const winner = game.result?.kind === "win" ? game.result.winner : null;
+  const celebrating = winner === you && openedFinished !== revision;
 
   const fromCell = game.cells.findIndex((p) => p !== null && p.id === selectedId);
   const selected = game.cells[fromCell] ?? game.reserves[you].find((p) => p.id === selectedId) ?? null;
@@ -58,12 +71,14 @@ export function Game({ room, game, locked, onPlay, onRematch, notify }: GameProp
     <PlayerPanel seat={seat} player={room.players[seat]!} isYou={seat === you}
       active={!game.result && game.turn === seat} reserve={game.reserves[seat]}
       inHand={game.inHand?.owner === seat ? game.inHand : null}
+      reaction={reaction?.seat === seat ? reaction : null} onReact={seat === you ? onReact : undefined}
       selectedId={selectedId} onPick={seat === you && canAct ? toggle : null} />
   );
 
   return (
-    <main className="game" ref={root}>
-      <Status room={room} game={game} hasSelection={selected !== null} onRematch={onRematch} />
+    <main className={`game ${winner === null ? "" : `won-${winner}`}`} ref={root}>
+      {celebrating && <Confetti key={revision} />}
+      {banner ?? <Status room={room} game={game} hasSelection={selected !== null} onRematch={onRematch} />}
       {panel(them)}
       <Board game={game} revision={revision} selectedId={selectedId} targets={targets} onCell={onCell} />
       {panel(you)}
@@ -93,7 +108,7 @@ function describe(room: RoomView, game: GameView, hasSelection: boolean): [title
 }
 
 function Status({ room, game, hasSelection, onRematch }: {
-  room: RoomView; game: GameView; hasSelection: boolean; onRematch: () => void;
+  room: RoomView; game: GameView; hasSelection: boolean; onRematch?: () => void;
 }) {
   const [title, detail] = describe(room, game, hasSelection);
   const winner = game.result?.kind === "win" ? game.result.winner : null;

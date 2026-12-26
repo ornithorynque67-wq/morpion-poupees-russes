@@ -1,3 +1,4 @@
+import { EMPTY_STATS, type Stats } from "./stats.ts";
 import type { SoloGame } from "./useSolo.ts";
 
 /**
@@ -8,6 +9,7 @@ const tokenKey = (code: string) => `morpion:jeton:${code}`;
 const NAME_KEY = "morpion:nom";
 const LAST_KEY = "morpion:derniere-partie";
 const SOLO_KEY = "morpion:solo";
+const STATS_KEY = "morpion:statistiques";
 
 const memory = new Map<string, string>();
 
@@ -30,6 +32,14 @@ function write(key: string, value: string | null): void {
   }
 }
 
+function readJson<T>(key: string): T | null {
+  try {
+    return JSON.parse(read(key) ?? "null") as T | null;
+  } catch {
+    return null;
+  }
+}
+
 export function newToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -42,13 +52,13 @@ export const session = {
   lastGame: () => read(LAST_KEY),
   saveLastGame: (code: string) => write(LAST_KEY, code),
   solo(): SoloGame | null {
-    try {
-      return JSON.parse(read(SOLO_KEY) ?? "null") as SoloGame | null;
-    } catch {
-      return null;
-    }
+    const saved = readJson<SoloGame>(SOLO_KEY);
+    // Une partie enregistrée par une version précédente n'a ni identifiant ni score.
+    return saved && { ...saved, id: saved.id ?? "ancienne", score: saved.score ?? [0, 0] };
   },
   saveSolo: (solo: SoloGame) => write(SOLO_KEY, JSON.stringify(solo)),
+  stats: (): Stats => ({ ...EMPTY_STATS, ...readJson<Stats>(STATS_KEY) }),
+  saveStats: (stats: Stats) => write(STATS_KEY, JSON.stringify(stats)),
   forget(code: string) {
     write(tokenKey(code), null);
     if (read(LAST_KEY) === code) write(LAST_KEY, null);

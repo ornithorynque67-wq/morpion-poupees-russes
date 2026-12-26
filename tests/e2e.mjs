@@ -49,6 +49,7 @@ try {
     return page;
   };
   const shot = (page, name) => SHOTS && page.screenshot({ path: join(SHOTS, `${name}.png`) });
+  const cell = (page, n) => page.locator(`[data-cell="${n}"]`);
   const settle = (page) => page.waitForTimeout(900);
 
   const anna = await device({ viewport: { width: 1280, height: 800 } });
@@ -98,6 +99,34 @@ try {
   await lone.context().close();
   step("la page fonctionne même si tous les autres fichiers manquent");
 
+  const pupil = await device({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true });
+  await pupil.goto(base);
+  await pupil.getByRole("button", { name: "Tutoriel" }).click();
+  const put = async (id, to) => {
+    await pupil.locator(`[data-piece="${id}"]`).click();
+    await cell(pupil, to).click();
+  };
+  const goOn = () => pupil.getByRole("button", { name: "Continuer" }).click();
+  await put("0-2a", 4); await goOn();
+  await put("0-3a", 1); await pupil.locator(".toast", { hasText: "case du centre" }).waitFor();
+  await cell(pupil, 4).click(); await goOn();
+  await put("0-2a", 1); await goOn();
+  await put("0-3b", 8); await goOn();
+  await put("0-3a", 8); await pupil.getByText("Perdu !").waitFor();
+  await settle(pupil); await shot(pupil, "13-tutoriel"); await goOn();
+  await put("0-3a", 8); await pupil.locator(".toast", { hasText: "réserve" }).waitFor();
+  await cell(pupil, 1).click();
+  await put("0-3b", 8);
+  await pupil.getByText("Défi réussi : Bon élève").waitFor();
+  await pupil.getByRole("button", { name: "Terminer" }).click();
+  await shot(pupil, "14-accueil");
+  await pupil.getByRole("button", { name: "Statistiques et défis" }).click();
+  await pupil.getByText("1 sur 9").waitFor();
+  assert.ok((await pupil.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0);
+  if (SHOTS) await pupil.screenshot({ path: join(SHOTS, "15-stats.png"), fullPage: true });
+  await pupil.context().close();
+  step("tutoriel complet, défi enregistré dans les statistiques");
+
   const late = await device({});
   await late.goto(`${base}/p/${code}`);
   await late.getByRole("heading", { name: "Partie complète" }).waitFor();
@@ -108,7 +137,6 @@ try {
   const [first, second] = annaStarts ? [anna, boris] : [boris, anna];
   const [f, s] = annaStarts ? [0, 1] : [1, 0];
 
-  const cell = (page, n) => page.locator(`[data-cell="${n}"]`);
   const sees = (page, n, id) => page.locator(`[data-cell="${n}"] [data-piece="${id}"]`).waitFor();
   const other = (page) => (page === anna ? boris : anna);
   async function place(page, id, to) {
@@ -148,6 +176,13 @@ try {
     step("arrêt puis redémarrage du serveur : reconnexion automatique, partie conservée");
   }
 
+  await boris.getByRole("button", { name: "Envoyer une réaction" }).click();
+  await shot(boris, "10-reactions");
+  await boris.getByRole("button", { name: "👏" }).click();
+  await Promise.all([anna.locator(".panel-them .bubble").waitFor(), boris.locator(".panel-you .bubble").waitFor()]);
+  await shot(anna, "11-reaction-recue");
+  step("une réaction s'affiche chez les deux joueurs");
+
   await place(first, `${f}-2a`, 7);
   await place(second, `${s}-1b`, 2);
   await settle(anna);
@@ -157,6 +192,14 @@ try {
   await cell(first, 6).click();
   await title(second).filter({ hasText: "Vous avez gagné !" }).waitFor();
   await title(first).filter({ hasText: "a gagné" }).waitFor();
+  await second.locator(".confetti").waitFor();
+  await second.waitForTimeout(1300);
+  await shot(second, "12-confettis");
+  assert.equal(await first.locator(".confetti").count(), 0);
+  const names = second === anna ? ["Anna", "Boris"] : ["Boris", "Anna"];
+  await second.getByText(`${names[0]} 1 – 0 ${names[1]}`).waitFor();
+  await first.getByText(`${names[1]} 0 – 1 ${names[0]}`).waitFor();
+  step("confettis pour le gagnant seulement, et score des deux côtés");
   assert.match(await first.locator(".status-detail").innerText(), /dévoilé la ligne/);
   assert.deepEqual(await first.locator(".is-winning").evaluateAll((all) => all.map((e) => e.dataset.cell)), ["0", "1", "2"]);
   await settle(anna);

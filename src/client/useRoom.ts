@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Move } from "../engine/types.ts";
-import type { RoomView, ServerErrorCode } from "../shared/protocol.ts";
+import type { Move, Seat } from "../engine/types.ts";
+import type { Reaction, RoomView, ServerErrorCode } from "../shared/protocol.ts";
 import { Connection } from "./connection.ts";
 
 export type LinkStatus = "connecting" | "online" | "offline" | "gone";
+
+/** Dernière réaction reçue ; `id` distingue deux envois identiques. */
+export interface SeenReaction { readonly seat: Seat; readonly reaction: Reaction; readonly id: number }
 
 export function useRoom(code: string, token: string, onError: (code: ServerErrorCode) => void) {
   const [room, setRoom] = useState<RoomView | null>(null);
   const [status, setStatus] = useState<LinkStatus>("connecting");
   /** Un coup est parti, la réponse du serveur n'est pas encore arrivée. */
   const [pending, setPending] = useState(false);
+  const [reaction, setReaction] = useState<SeenReaction | null>(null);
   const connection = useRef<Connection | null>(null);
   const errorHandler = useRef(onError);
   errorHandler.current = onError;
@@ -24,8 +28,11 @@ export function useRoom(code: string, token: string, onError: (code: ServerError
         if (message.type === "state") {
           setRoom((previous) => {
             if (previous?.revision !== message.room.revision) setPending(false);
-            return message.room;
+            // Pendant une mise en ligne, un serveur plus ancien peut répondre sans score.
+            return { ...message.room, score: message.room.score ?? [0, 0] };
           });
+        } else if (message.type === "reaction") {
+          setReaction((previous) => ({ seat: message.seat, reaction: message.reaction, id: (previous?.id ?? 0) + 1 }));
         } else {
           setPending(false);
           errorHandler.current(message.code);
@@ -41,5 +48,7 @@ export function useRoom(code: string, token: string, onError: (code: ServerError
   }, []);
   const rematch = useCallback(() => void connection.current?.send({ type: "rematch" }), []);
 
-  return { room, status, pending, play, rematch };
+  const react = useCallback((next: Reaction) => void connection.current?.send({ type: "reaction", reaction: next }), []);
+
+  return { room, status, pending, reaction, play, rematch, react };
 }
