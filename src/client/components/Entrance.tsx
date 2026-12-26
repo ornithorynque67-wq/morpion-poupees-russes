@@ -84,7 +84,7 @@ function JoinRoom({ code, token, hostName, onJoined, onLeave }: JoinRoomProps) {
       <h1>{hostName} vous attend</h1>
       <p className="lead">Partie {code}</p>
       <form className="stack" onSubmit={submit}>
-        <NameField value={name} onChange={setName} />
+        <NameField value={name} onChange={setName} ranked />
         {failed && <p className="notice" role="alert">Impossible de rejoindre la partie. Vérifiez votre connexion, puis réessayez.</p>}
         <button className="button primary" disabled={busy || !name.trim()}>{busy ? "Connexion…" : "Rejoindre la partie"}</button>
         <button type="button" className="button quiet" onClick={onLeave}>Retour à l'accueil</button>

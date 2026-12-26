@@ -248,38 +248,36 @@ describe("classement entre amis", () => {
   const general = async (profile: string) =>
     (await SELF.fetch(`${BASE}/api/ranking`, { headers: { Authorization: `Bearer ${profile}` } })).json<any>();
 
-  it("général : visible par tous, mais seuls les inscrits y figurent", async () => {
-    const [player, shy, visitor] = [newToken(), newToken(), newToken()];
-    await post("/api/ranking/join", player, "Zoé");
+  it("général : les deux joueurs sont classés d'office, et tout le monde le voit", async () => {
+    const [player, other, visitor] = [newToken(), newToken(), newToken()];
     const match = await startGame();
-    const seats = match.s === 0 ? [player, shy] : [shy, player];
+    const seats = match.s === 0 ? [player, other] : [other, player];
     match.clients.forEach((c, i) => c.send({ type: "identify", profile: seats[i], groups: [] }));
     await winQuickly(match);
 
-    await vi.waitFor(async () => expect((await general(player)).you).toMatchObject({ name: "Zoé", wins: 1, losses: 0, you: true }));
+    const { players } = match.starter.room;
+    await vi.waitFor(async () => expect((await general(player)).you).toMatchObject({ name: players[match.s]!.name, wins: 1, losses: 0 }));
+    expect((await general(other)).you).toMatchObject({ name: players[match.o]!.name, wins: 0, losses: 1 });
     const seen = await general(visitor);
     expect(seen.you).toBeNull();
-    expect(seen.top.find((m: any) => m.name === "Zoé")).toMatchObject({ wins: 1, you: false });
-    expect((await general(shy)).you).toBeNull();
-    for (const secret of [player, shy]) expect(JSON.stringify(seen)).not.toContain(secret);
+    expect(seen.total).toBeGreaterThanOrEqual(2);
+    for (const secret of [player, other]) expect(JSON.stringify(seen)).not.toContain(secret);
 
-    await post("/api/ranking/join", player, "Zoé bis");
-    expect((await general(player)).you).toMatchObject({ name: "Zoé bis", wins: 1 });
     await post("/api/ranking/leave", player, "");
-    expect((await general(visitor)).top.some((m: any) => m.name.startsWith("Zoé"))).toBe(false);
+    expect((await general(player)).you).toBeNull();
+    expect((await general(other)).you).not.toBeNull();
   });
 
-  it("général : trie, partage les rangs et limite les parties répétées", async () => {
+  it("général : compte tout, une fois par partie, et suit le dernier pseudo", async () => {
     const ranking = env.GLOBAL_RANKING.getByName("test-du-tri");
     const [a, b, c, d] = [newToken(), newToken(), newToken(), newToken()];
-    for (const [profile, name] of [[a, "A"], [b, "B"], [c, "C"], [d, "D"]]) await ranking.join(profile, name);
-    for (let i = 0; i < 9; i++) await ranking.record(`x${i}`, [a, b], 0);
-    await ranking.record("x0", [a, b], 0);
-    await ranking.record("nul", [d, c], null);
-    await ranking.record("seul", [a, a], 0);
+    for (let i = 0; i < 9; i++) await ranking.record(`x${i}`, [a, b], 0, [`A${i}`, "B"]);
+    await ranking.record("x0", [a, b], 0, ["A", "B"]);
+    await ranking.record("nul", [d, c], null, ["D", "C"]);
+    await ranking.record("seul", [a, a], 0, ["A", "A"]);
     const { top, total, you } = await ranking.lookup(c);
     expect(top.map((m) => [m.name, m.rank, m.wins, m.draws, m.losses])).toEqual([
-      ["A", 1, 5, 0, 0], ["C", 2, 0, 1, 0], ["D", 2, 0, 1, 0], ["B", 4, 0, 0, 5],
+      ["A8", 1, 9, 0, 0], ["C", 2, 0, 1, 0], ["D", 2, 0, 1, 0], ["B", 4, 0, 0, 9],
     ]);
     expect(total).toBe(4);
     expect(you).toMatchObject({ name: "C", rank: 2, you: true });

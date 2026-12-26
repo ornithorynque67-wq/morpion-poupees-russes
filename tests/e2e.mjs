@@ -37,6 +37,8 @@ async function stopServer() {
   await done;
   server = null;
 }
+/** Identités des joueurs de test, à effacer du classement à la fin. */
+const profiles = [];
 const step = (text) => console.log("✓", text);
 
 const browser = await chromium.launch();
@@ -59,31 +61,25 @@ try {
 
   await anna.goto(`${base}/amis`);
   await anna.getByLabel("Nom du groupe").fill("La famille");
-  await anna.getByLabel("Votre prénom ou pseudo").fill("Anna");
+  await anna.getByLabel("Votre pseudo").fill("Anna");
   await anna.getByRole("button", { name: "Créer le groupe" }).click();
   const group = await anna.locator(".big-code").innerText();
   await boris.goto(`${base}/amis/${group}`);
-  await boris.getByLabel("Votre prénom ou pseudo").fill("Boris");
+  await boris.getByLabel("Votre pseudo").fill("Boris");
   await boris.getByRole("button", { name: "Rejoindre le groupe" }).click();
   await boris.locator(".is-you", { hasText: "Boris" }).waitFor();
   step("création d'un groupe d'amis, rejoint avec son lien");
 
-  // Pseudo reconnaissable : le classement général contient aussi de vrais joueurs en ligne.
-  const visible = `Test ${group}`;
+  for (const page of [anna, boris]) profiles.push(await page.evaluate(() => localStorage.getItem("morpion:profil")));
   await anna.goto(base);
   await anna.getByRole("button", { name: "Classements" }).click();
-  await anna.getByLabel("Votre prénom ou pseudo").fill(visible);
-  await anna.getByRole("button", { name: "M'inscrire" }).click();
-  await anna.locator(".is-you", { hasText: visible }).waitFor();
-  await boris.goto(`${base}/classement`);
-  await boris.locator(".ranking").waitFor();
-  assert.equal(await boris.locator(".is-you").count(), 0);
-  step("le classement général est visible par un joueur non inscrit");
+  await anna.getByText("Terminez une partie à distance").waitFor();
+  step("le classement général est visible avant même de jouer");
 
   await anna.goto(base);
   await shot(anna, "1-accueil");
   await anna.getByRole("button", { name: "Créer une partie" }).click();
-  await anna.getByLabel("Votre prénom ou pseudo").fill("Anna");
+  await anna.getByLabel("Votre pseudo").fill("Anna");
   await anna.getByRole("button", { name: "Créer la partie" }).click();
   const code = await anna.locator(".big-code").innerText();
   await shot(anna, "2-invitation");
@@ -93,7 +89,7 @@ try {
   await boris.getByLabel("Code d'invitation").fill(code.toLowerCase());
   await boris.getByRole("button", { name: "Continuer" }).click();
   await boris.getByRole("heading", { name: "Anna vous attend" }).waitFor();
-  await boris.getByLabel("Votre prénom ou pseudo").fill("Boris");
+  await boris.getByLabel("Votre pseudo").fill("Boris");
   await boris.getByRole("button", { name: "Rejoindre la partie" }).click();
   await Promise.all([anna, boris].map((p) => p.locator(".board").waitFor()));
   step(`création et arrivée du deuxième joueur avec le code ${code}`);
@@ -301,17 +297,14 @@ try {
   await shot(board, "17-classement");
   await board.goto(`${base}/classement`);
   const mine = (await board.locator(".is-you").innerText()).replace(/\s+/g, " ");
+  assert.match(mine, /Anna/);
   assert.match(mine, names[0] === "Anna" ? / 6 2 0 0/ : / 0 0 0 2/);
   await shot(board, "18-general");
-  await board.getByRole("button", { name: "Ne plus apparaître" }).click();
-  await board.getByRole("button", { name: "Me retirer" }).click();
-  await board.getByRole("button", { name: "M'inscrire" }).waitFor();
-  assert.equal(await board.getByText(visible).count(), 0);
   await board.goto(`${base}/amis/${group}`);
   await board.getByRole("button", { name: "Quitter le groupe" }).click();
   await board.getByRole("button", { name: "Quitter et effacer" }).click();
   await board.getByRole("heading", { name: "Classement entre amis" }).waitFor();
-  step("le classement général compte aussi, et l'on peut s'en retirer");
+  step("le classement général classe d'office les joueurs");
   await board.close();
   step("les deux victoires comptent dans le classement du groupe");
 
@@ -331,6 +324,15 @@ try {
   assert.deepEqual(problems, []);
   step("aucun débordement sur petit écran, aucune erreur JavaScript");
 } finally {
+  // Sur le site public, les joueurs de test ne doivent pas rester au classement.
+  const cleaner = await browser.newPage();
+  await cleaner.goto(base);
+  for (const profile of profiles) {
+    const status = await cleaner.evaluate(async (token) => (await fetch("/api/ranking/leave", {
+      method: "POST", headers: { Authorization: `Bearer ${token}` },
+    })).status, profile);
+    assert.equal(status, 200);
+  }
   await browser.close();
   await stopServer();
   await rm(data, { recursive: true, force: true });

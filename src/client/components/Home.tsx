@@ -112,7 +112,7 @@ function CreateForm({ onOpen, onBack }: FormProps) {
 
   return (
     <form className="stack" onSubmit={submit}>
-      <NameField value={name} onChange={setName} />
+      <NameField value={name} onChange={setName} ranked />
       {failed && <p className="notice" role="alert">La partie n'a pas pu être créée. Vérifiez votre connexion, puis réessayez.</p>}
       <button className="button primary" disabled={busy || !name.trim()}>{busy ? "Création…" : "Créer la partie"}</button>
       <button type="button" className="button quiet" onClick={onBack}>Retour</button>

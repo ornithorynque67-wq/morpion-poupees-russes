@@ -201,6 +201,7 @@ export class GameRoom extends DurableObject<Env> {
     const [host, guest] = room.players;
     if (!host.profile || !guest?.profile) return;
     const profiles = [host.profile, guest.profile] as const;
+    const names = [host.name, guest.name] as const;
     const winner = result.kind === "win" ? result.winner : null;
     // La date distingue une partie d'une autre qui réutiliserait plus tard le même code.
     const gameKey = `${room.code}:${room.revision}:${Date.now()}`;
@@ -212,7 +213,7 @@ export class GameRoom extends DurableObject<Env> {
     await Promise.all(rankings.map(async (ranking) => {
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-          return await ranking.record(gameKey, profiles, winner);
+          return await ranking.record(gameKey, profiles, winner, names);
         } catch (error) {
           console.error(`classement ${ranking.name}, essai ${attempt}`, error);
         }

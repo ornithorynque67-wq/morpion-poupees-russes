@@ -31,8 +31,8 @@ Un groupe (`FriendGroup`) a un code, sans compte ni adresse e-mail. Chaque appar
 connue du serveur seul. Quand une partie à distance se termine, `GameRoom` la signale aux groupes que les deux
 joueurs ont en commun : un navigateur ne peut donc pas s'attribuer de points. Un groupe inactif un an est effacé.
 
-Le classement général (`GlobalRanking`) est public, mais seuls les joueurs qui s'y inscrivent y figurent. Il
-compte au plus cinq parties par jour entre deux mêmes joueurs, et retire un joueur absent depuis un an.
+Le classement général (`GlobalRanking`) est public. Le pseudo, obligatoire pour jouer à distance, y entre d'office
+à la fin de la première partie. Un joueur absent depuis un an en est retiré.
 
 Le premier joueur est tiré au sort, puis on alterne à chaque revanche.
 

@@ -1,9 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
-import { RANKING_SIZE, type JoinResult, type RankedMember, type RankingView } from "../shared/protocol.ts";
+import { RANKING_SIZE, type RankedMember, type RankingView } from "../shared/protocol.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Parties comptées par jour entre deux mêmes joueurs, pour freiner les victoires arrangées. */
-const DAILY_LIMIT = 5;
 /** Un joueur absent depuis un an disparaît du classement. */
 const PLAYER_LIFETIME_MS = 365 * DAY_MS;
 
@@ -16,7 +14,7 @@ const SELECT_RANKED = `
          WHERE (better.points, better.wins, -better.losses) > (p.points, p.wins, -p.losses)) AS rank
   FROM players AS p`;
 
-/** Classement de tous les joueurs volontaires. Une seule instance pour toute l'application. */
+/** Classement de tous ceux qui ont terminé une partie à distance. Une seule instance pour toute l'application. */
 export class GlobalRanking extends DurableObject<Env> {
   private readonly sql: SqlStorage;
 
@@ -34,12 +32,8 @@ export class GlobalRanking extends DurableObject<Env> {
         seen_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS players_by_rank ON players (points DESC, wins DESC, losses);
-      CREATE TABLE IF NOT EXISTS games (
-        game_key TEXT PRIMARY KEY,
-        pair TEXT NOT NULL,
-        played_at INTEGER NOT NULL
-      );
-      CREATE INDEX IF NOT EXISTS games_by_pair ON games (pair, played_at);
+      DROP TABLE IF EXISTS games; -- ancien format, qui ne servait qu'à limiter les parties
+      CREATE TABLE IF NOT EXISTS counted (game_key TEXT PRIMARY KEY, played_at INTEGER NOT NULL);
     `);
   }
 
@@ -52,35 +46,26 @@ export class GlobalRanking extends DurableObject<Env> {
     return { top: top.map(toMember), you: you ? toMember(you) : null, total };
   }
 
-  /** S'inscrire de nouveau ne fait que changer le pseudo. */
-  join(profile: string, name: string): JoinResult {
-    const now = Date.now();
-    this.sql.exec("DELETE FROM players WHERE seen_at < ?", now - PLAYER_LIFETIME_MS);
-    this.sql.exec(
-      `INSERT INTO players (profile, name, seen_at) VALUES (?, ?, ?)
-       ON CONFLICT (profile) DO UPDATE SET name = excluded.name, seen_at = excluded.seen_at`, profile, name, now);
-    return "joined";
-  }
-
+  /** Efface un joueur. Sans bouton dans l'application : sert aux demandes de retrait et aux tests. */
   leave(profile: string): void {
     this.sql.exec("DELETE FROM players WHERE profile = ?", profile);
   }
 
-  /** Compte la partie pour ceux des deux joueurs qui sont inscrits. */
-  record(gameKey: string, profiles: readonly [string, string], winner: 0 | 1 | null): void {
+  /** Classe d'office les deux joueurs, sous le pseudo de cette partie. */
+  record(gameKey: string, profiles: readonly [string, string], winner: 0 | 1 | null, names: readonly [string, string]): void {
     if (profiles[0] === profiles[1]) return;
     const now = Date.now();
-    this.sql.exec("DELETE FROM games WHERE played_at < ?", now - DAY_MS);
+    this.sql.exec("DELETE FROM counted WHERE played_at < ?", now - DAY_MS);
+    this.sql.exec("DELETE FROM players WHERE seen_at < ?", now - PLAYER_LIFETIME_MS);
+    const { rowsWritten } = this.sql.exec("INSERT OR IGNORE INTO counted (game_key, played_at) VALUES (?, ?)", gameKey, now);
+    if (rowsWritten === 0) return;
 
-    const pair = [...profiles].sort().join("+");
-    const { played, known } = this.sql.exec<{ played: number; known: number }>(
-      "SELECT COUNT(*) AS played, COALESCE(SUM(game_key = ?), 0) AS known FROM games WHERE pair = ?", gameKey, pair).one();
-    if (known > 0 || played >= DAILY_LIMIT) return;
-
-    this.sql.exec("INSERT INTO games (game_key, pair, played_at) VALUES (?, ?, ?)", gameKey, pair, now);
     profiles.forEach((profile, seat) => {
       const column = winner === null ? "draws" : winner === seat ? "wins" : "losses";
-      this.sql.exec(`UPDATE players SET ${column} = ${column} + 1, seen_at = ? WHERE profile = ?`, now, profile);
+      this.sql.exec(
+        `INSERT INTO players (profile, name, seen_at, ${column}) VALUES (?, ?, ?, 1)
+         ON CONFLICT (profile) DO UPDATE SET name = excluded.name, seen_at = excluded.seen_at, ${column} = ${column} + 1`,
+        profile, names[seat], now);
     });
   }
 }

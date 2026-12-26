@@ -11,8 +11,8 @@ const MAX_CODE_ATTEMPTS = 5;
 export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    const ranking = /^\/api\/ranking(?:\/(join|leave))?$/.exec(pathname);
-    if (ranking) return joinable(request, env.GLOBAL_RANKING.getByName("global"), ranking[1]);
+    const ranking = /^\/api\/ranking(?:\/(leave))?$/.exec(pathname);
+    if (ranking) return globalRanking(request, env, ranking[1]);
     const match = /^\/api\/(games|groups)(?:\/([^/]+)(?:\/(join|leave|ws))?)?$/.exec(pathname);
     if (!match) return json({ error: "NOT_FOUND" }, 404);
     const [, kind, rawCode, action] = match;
@@ -52,7 +52,19 @@ async function game(request: Request, env: Env, code: string, action?: string): 
   return joinOrLookup(request, room, action);
 }
 
-/** Classements : s'inscrire, consulter, se retirer. */
+async function globalRanking(request: Request, env: Env, action?: string): Promise<Response> {
+  const ranking = env.GLOBAL_RANKING.getByName("global");
+  const token = readToken(request);
+  if (action === "leave" && request.method === "POST") {
+    if (!token) return json({ error: "BAD_REQUEST" }, 400);
+    await ranking.leave(token);
+    return json({ result: "left" });
+  }
+  if (action === undefined && request.method === "GET") return json(await ranking.lookup(token ?? ""));
+  return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+}
+
+/** Groupe d'amis : rejoindre, consulter, quitter. */
 async function joinable(request: Request, target: Joinable & Leavable, action?: string): Promise<Response> {
   if (action === "leave" && request.method === "POST") {
     const token = readToken(request);

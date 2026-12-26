@@ -68,7 +68,7 @@ export class FriendGroup extends DurableObject<Env> {
   }
 
   /** `winner` : place du gagnant dans `profiles`, ou null pour un nul. */
-  record(gameKey: string, profiles: readonly [string, string], winner: 0 | 1 | null): void {
+  record(gameKey: string, profiles: readonly [string, string], winner: 0 | 1 | null, _names?: readonly [string, string]): void {
     const group = this.load();
     if (!group || group.counted.includes(gameKey) || profiles[0] === profiles[1]) return;
     if (!profiles.every((p) => group.members.some((m) => m.profile === p))) return;

@@ -84,7 +84,7 @@ export type GroupLookup =
 export const RANKING_SIZE = 100;
 export interface RankingView {
   readonly top: readonly RankedMember[];
-  /** Ligne du joueur qui consulte, ou null s'il n'est pas inscrit. */
+  /** Ligne du joueur qui consulte, ou null s'il n'a encore terminé aucune partie à distance. */
   readonly you: RankedMember | null;
   readonly total: number;
 }
