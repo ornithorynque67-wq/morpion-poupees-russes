@@ -4,12 +4,15 @@ import {
 
 export { FriendGroup } from "./friendGroup.ts";
 export { GameRoom } from "./gameRoom.ts";
+export { GlobalRanking } from "./globalRanking.ts";
 
 const MAX_CODE_ATTEMPTS = 5;
 
 export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    const ranking = /^\/api\/ranking(?:\/(join|leave))?$/.exec(pathname);
+    if (ranking) return joinable(request, env.GLOBAL_RANKING.getByName("global"), ranking[1]);
     const match = /^\/api\/(games|groups)(?:\/([^/]+)(?:\/(join|leave|ws))?)?$/.exec(pathname);
     if (!match) return json({ error: "NOT_FOUND" }, 404);
     const [, kind, rawCode, action] = match;
@@ -20,7 +23,7 @@ export default {
     }
     const code = normalizeCode(rawCode);
     if (!isValidCode(code)) return json({ status: "missing" }, 404);
-    return kind === "games" ? game(request, env, code, action) : group(request, env, code, action);
+    return kind === "games" ? game(request, env, code, action) : joinable(request, env.FRIEND_GROUP.getByName(code), action);
   },
 } satisfies ExportedHandler<Env>;
 
@@ -49,15 +52,19 @@ async function game(request: Request, env: Env, code: string, action?: string): 
   return joinOrLookup(request, room, action);
 }
 
-async function group(request: Request, env: Env, code: string, action?: string): Promise<Response> {
-  const friends = env.FRIEND_GROUP.getByName(code);
+/** Classements : s'inscrire, consulter, se retirer. */
+async function joinable(request: Request, target: Joinable & Leavable, action?: string): Promise<Response> {
   if (action === "leave" && request.method === "POST") {
     const token = readToken(request);
     if (!token) return json({ error: "BAD_REQUEST" }, 400);
-    await friends.leave(token);
+    await target.leave(token);
     return json({ result: "left" });
   }
-  return joinOrLookup(request, friends, action);
+  return joinOrLookup(request, target, action);
+}
+
+interface Leavable {
+  leave(token: string): Promise<void>;
 }
 
 interface Joinable {

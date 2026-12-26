@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { GROUP_NAME_MAX_LENGTH, isValidCode, normalizeCode, points, type GroupLookup } from "../../shared/protocol.ts";
+import { GROUP_NAME_MAX_LENGTH, isValidCode, normalizeCode, type GroupLookup } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { session } from "../session.ts";
 import { NameField } from "./NameField.tsx";
+import { RankingTable } from "./RankingTable.tsx";
 import { ShareLink } from "./ShareLink.tsx";
 import { Shell } from "./Shell.tsx";
 
@@ -152,20 +153,7 @@ export function GroupPage({ code, onList, onLeave }: { code: string; onList: () 
   return page(
     <>
       <h1>{group.name}</h1>
-      <table className="tallies ranking">
-        <thead><tr>
-          <th scope="col">Joueur</th><th scope="col">Points</th>
-          <th scope="col"><abbr title="Gagnées">G</abbr></th><th scope="col"><abbr title="Nulles">N</abbr></th><th scope="col"><abbr title="Perdues">P</abbr></th>
-        </tr></thead>
-        <tbody>
-          {group.members.map((m, i) => (
-            <tr key={i} className={m.you ? "is-you" : ""}>
-              <th scope="row"><span className="rank">{["🥇", "🥈", "🥉"][m.rank - 1] ?? m.rank}</span>{m.name}{m.you && <span className="panel-tag"> vous</span>}</th>
-              <td className="points">{points(m)}</td><td>{m.wins}</td><td>{m.draws}</td><td>{m.losses}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <RankingTable members={group.members} />
       {group.members.length === 1 && <p className="lead">Invitez vos amis pour lancer le classement.</p>}
       <h2>Inviter</h2>
       <p className="big-code" aria-label={`Code ${[...code].join(" ")}`}>{code}</p>

@@ -196,7 +196,7 @@ export class GameRoom extends DurableObject<Env> {
     });
   }
 
-  /** Compte la partie dans les groupes que les deux joueurs ont en commun. */
+  /** Compte la partie dans le classement général et dans les groupes communs aux deux joueurs. */
   private async report(room: Room, result: Result): Promise<void> {
     const [host, guest] = room.players;
     if (!host.profile || !guest?.profile) return;
@@ -204,16 +204,20 @@ export class GameRoom extends DurableObject<Env> {
     const winner = result.kind === "win" ? result.winner : null;
     // La date distingue une partie d'une autre qui réutiliserait plus tard le même code.
     const gameKey = `${room.code}:${room.revision}:${Date.now()}`;
-    for (const code of host.groups?.filter((g) => guest.groups?.includes(g)) ?? []) {
+    const common = host.groups?.filter((g) => guest.groups?.includes(g)) ?? [];
+    const rankings = [
+      this.env.GLOBAL_RANKING.getByName("global"),
+      ...common.map((code) => this.env.FRIEND_GROUP.getByName(code)),
+    ];
+    await Promise.all(rankings.map(async (ranking) => {
       for (let attempt = 1; attempt <= 3; attempt++) {
         try {
-          await this.env.FRIEND_GROUP.getByName(code).record(gameKey, profiles, winner);
-          break;
+          return await ranking.record(gameKey, profiles, winner);
         } catch (error) {
-          console.error(`classement ${code}, essai ${attempt}`, error);
+          console.error(`classement ${ranking.name}, essai ${attempt}`, error);
         }
       }
-    }
+    }));
   }
 
   private onSocketGone(gone: WebSocket): void {

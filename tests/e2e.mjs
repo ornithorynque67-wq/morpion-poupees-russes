@@ -68,6 +68,18 @@ try {
   await boris.locator(".is-you", { hasText: "Boris" }).waitFor();
   step("création d'un groupe d'amis, rejoint avec son lien");
 
+  // Pseudo reconnaissable : le classement général contient aussi de vrais joueurs en ligne.
+  const visible = `Test ${group}`;
+  await anna.goto(base);
+  await anna.getByRole("button", { name: "Classements" }).click();
+  await anna.getByLabel("Votre prénom ou pseudo").fill(visible);
+  await anna.getByRole("button", { name: "M'inscrire" }).click();
+  await anna.locator(".is-you", { hasText: visible }).waitFor();
+  await boris.goto(`${base}/classement`);
+  await boris.locator(".ranking").waitFor();
+  assert.equal(await boris.locator(".is-you").count(), 0);
+  step("le classement général est visible par un joueur non inscrit");
+
   await anna.goto(base);
   await shot(anna, "1-accueil");
   await anna.getByRole("button", { name: "Créer une partie" }).click();
@@ -287,6 +299,19 @@ try {
   assert.match((await table.first().innerText()).replace(/\s+/g, " "), new RegExp(`🥇 ?${names[0]}.* 6 2 0 0`));
   assert.match((await table.last().innerText()).replace(/\s+/g, " "), new RegExp(`${names[1]}.* 0 0 0 2`));
   await shot(board, "17-classement");
+  await board.goto(`${base}/classement`);
+  const mine = (await board.locator(".is-you").innerText()).replace(/\s+/g, " ");
+  assert.match(mine, names[0] === "Anna" ? / 6 2 0 0/ : / 0 0 0 2/);
+  await shot(board, "18-general");
+  await board.getByRole("button", { name: "Ne plus apparaître" }).click();
+  await board.getByRole("button", { name: "Me retirer" }).click();
+  await board.getByRole("button", { name: "M'inscrire" }).waitFor();
+  assert.equal(await board.getByText(visible).count(), 0);
+  await board.goto(`${base}/amis/${group}`);
+  await board.getByRole("button", { name: "Quitter le groupe" }).click();
+  await board.getByRole("button", { name: "Quitter et effacer" }).click();
+  await board.getByRole("heading", { name: "Classement entre amis" }).waitFor();
+  step("le classement général compte aussi, et l'on peut s'en retirer");
   await board.close();
   step("les deux victoires comptent dans le classement du groupe");
 

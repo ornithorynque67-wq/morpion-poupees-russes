@@ -25,11 +25,14 @@ Le serveur est la seule autorité : il valide chaque coup, l'enregistre, puis en
 3. Sinon le pion est posé, et l'on cherche une ligne du joueur.
 4. Sinon la partie est nulle si la même position (pions cachés et trait compris) apparaît pour la troisième fois.
 
-### Classement entre amis
+### Classements
 
 Un groupe (`FriendGroup`) a un code, sans compte ni adresse e-mail. Chaque appareil a une identité secrète,
 connue du serveur seul. Quand une partie à distance se termine, `GameRoom` la signale aux groupes que les deux
 joueurs ont en commun : un navigateur ne peut donc pas s'attribuer de points. Un groupe inactif un an est effacé.
+
+Le classement général (`GlobalRanking`) est public, mais seuls les joueurs qui s'y inscrivent y figurent. Il
+compte au plus cinq parties par jour entre deux mêmes joueurs, et retire un joueur absent depuis un an.
 
 Le premier joueur est tiré au sort, puis on alterne à chaque revanche.
 

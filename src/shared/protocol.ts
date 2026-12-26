@@ -80,6 +80,15 @@ export type GroupLookup =
   | { readonly status: "full" }
   | { readonly status: "missing" };
 
+/** Nombre de joueurs affichés dans le classement général. */
+export const RANKING_SIZE = 100;
+export interface RankingView {
+  readonly top: readonly RankedMember[];
+  /** Ligne du joueur qui consulte, ou null s'il n'est pas inscrit. */
+  readonly you: RankedMember | null;
+  readonly total: number;
+}
+
 export const points = (m: GroupMember) => m.wins * 3 + m.draws;
 
 /** Classe aux points, puis aux victoires ; les ex æquo partagent leur rang. */

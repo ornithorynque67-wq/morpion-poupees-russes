@@ -11,16 +11,18 @@
     "run_worker_first": ["/api/*"]
   },
   // Une instance de GameRoom par partie, avec sa propre base SQLite.
-  // Une instance de FriendGroup par groupe d'amis.
+  // Une instance de FriendGroup par groupe d'amis, une seule de GlobalRanking.
   "durable_objects": {
     "bindings": [
       { "name": "GAME_ROOM", "class_name": "GameRoom" },
-      { "name": "FRIEND_GROUP", "class_name": "FriendGroup" }
+      { "name": "FRIEND_GROUP", "class_name": "FriendGroup" },
+      { "name": "GLOBAL_RANKING", "class_name": "GlobalRanking" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["FriendGroup"] }
+    { "tag": "v2", "new_sqlite_classes": ["FriendGroup"] },
+    { "tag": "v3", "new_sqlite_classes": ["GlobalRanking"] }
   ],
   "observability": { "enabled": true }
 }

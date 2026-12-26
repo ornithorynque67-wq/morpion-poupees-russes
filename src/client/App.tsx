@@ -4,6 +4,7 @@ import { Entrance } from "./components/Entrance.tsx";
 import { FriendsPage, GroupPage } from "./components/Friends.tsx";
 import { Home } from "./components/Home.tsx";
 import { PuzzlePage } from "./components/PuzzlePage.tsx";
+import { RankingPage } from "./components/RankingPage.tsx";
 import { Solo } from "./components/Solo.tsx";
 import { StatsPage } from "./components/StatsPage.tsx";
 import { Tutorial } from "./components/Tutorial.tsx";
@@ -32,6 +33,7 @@ export function App() {
   if (path === "/tutoriel") return <Tutorial onLeave={() => go("/")} />;
   if (path === "/statistiques") return <StatsPage onLeave={() => go("/")} />;
   if (path === "/enigme") return <PuzzlePage onLeave={() => go("/")} />;
+  if (path === "/classement") return <RankingPage onFriends={() => go("/amis")} onLeave={() => go("/")} />;
   const group = codeFromPath(path, "amis");
   if (group !== null && isValidCode(group)) {
     return <GroupPage key={group} code={group} onList={() => go("/amis")} onLeave={() => go("/")} />;
