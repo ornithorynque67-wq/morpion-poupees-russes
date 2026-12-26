@@ -9,22 +9,6 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <script>
-      // Pendant une mise en ligne, un fichier peut manquer un court instant : on recharge, dix fois au plus.
-      addEventListener("error", function (event) {
-        var element = event.target;
-        if (!element || !(element.tagName === "SCRIPT" || element.rel === "stylesheet")) return;
-        var tries = Number(new URLSearchParams(location.hash.slice(1)).get("essai")) || 0;
-        if (tries >= 10) {
-          document.body.textContent = "Le jeu n'a pas pu se charger. Vérifiez votre connexion, puis rechargez la page.";
-          return;
-        }
-        setTimeout(function () {
-          location.hash = "essai=" + (tries + 1);
-          location.reload();
-        }, 1500);
-      }, true);
-    </script>
     <title>Morpion à poupées russes</title>
   </head>
   <body>
