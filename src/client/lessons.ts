@@ -35,7 +35,7 @@ export const LESSONS: readonly Lesson[] = [
     start: setup({}),
     accepts: () => true,
     hint: "",
-    success: "Bien joué ! Vous avez deux petits, deux moyens et deux grands pions.",
+    success: "Bien joué ! Vous avez 2 petits (bébés), 2 moyens et 2 grands (à couronne).",
   },
   {
     title: "Recouvrir",

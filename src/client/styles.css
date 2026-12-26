@@ -37,8 +37,8 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.1; text-w
 .home h1 { font-size: clamp(2.1rem, 9vw, 3rem); }
 .home-dolls { display: flex; align-items: flex-end; justify-content: center; height: clamp(5rem, 22dvh, 11rem); }
 .home-dolls .doll-size-3 { height: 100%; }
-.home-dolls .doll-size-2 { height: 73%; margin-inline: -.6rem -.2rem; }
-.home-dolls .doll-size-1 { height: 49%; }
+.home-dolls .doll-size-2 { height: 62%; margin-inline: -.6rem -.2rem; }
+.home-dolls .doll-size-1 { height: 36%; }
 .lead { color: var(--mist); font-size: 1.06rem; text-wrap: pretty; }
 .stack { display: flex; flex-direction: column; gap: .75rem; width: 100%; margin-top: .4rem; }
 .button {
@@ -138,12 +138,12 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.1; text-w
 
 .doll { display: block; width: auto; overflow: visible; transform-origin: 50% 100%; transition: transform .18s; filter: drop-shadow(0 3px 3px #0005); }
 .cell .doll-size-3 { height: 100%; }
-.cell .doll-size-2 { height: 71%; }
-.cell .doll-size-1 { height: 46%; }
+.cell .doll-size-2 { height: 62%; }
+.cell .doll-size-1 { height: 36%; }
 .is-selected .doll { transform: translateY(-7%) scale(1.05); }
 
-.doll-0 { --main: var(--red); --deep: var(--red-deep); --apron: #fbe6cf; --flower: var(--red); --heart: #f6bd3b; --hair: #3b1a12; }
-.doll-1 { --main: var(--gold); --deep: var(--gold-deep); --apron: #1c4c40; --flower: #ffe49b; --heart: var(--gold-deep); --hair: #6b3410; }
+.doll-0 { --main: var(--red); --deep: var(--red-deep); --apron: #fbe6cf; --flower: var(--red); --heart: #f6bd3b; --hair: #3b1a12; --jewel: var(--red); }
+.doll-1 { --main: var(--gold); --deep: var(--gold-deep); --apron: #1c4c40; --flower: #ffe49b; --heart: var(--gold-deep); --hair: #6b3410; --jewel: var(--gold-deep); }
 .doll-body { fill: var(--main); stroke: var(--deep); stroke-width: 3; }
 .doll-apron { fill: var(--apron); stroke: var(--deep); stroke-width: 1.5; }
 .doll-face { fill: #fde3c8; stroke: var(--deep); stroke-width: 1.5; }
@@ -152,6 +152,12 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.1; text-w
 .doll-cheek { fill: #f0836c; opacity: .65; }
 .doll-mouth { fill: none; stroke: #a51f1a; stroke-width: 1.8; stroke-linecap: round; }
 .doll-knot { fill: var(--deep); }
+.doll-crown { fill: var(--cream); stroke: var(--deep); stroke-width: 3; stroke-linejoin: round; }
+.doll-jewel { fill: var(--jewel); }
+.doll-hem { fill: var(--deep); }
+.doll-curl { fill: none; stroke: var(--hair); stroke-width: 3; stroke-linecap: round; }
+.doll-1.doll-size-1 { --flower: #1c4c40; --heart: #ffe49b; }
+.doll-0.doll-size-1 { --flower: #fbe6cf; }
 .doll-petal { fill: var(--flower); }
 .doll-heart { fill: var(--heart); }
 .doll-shine { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; opacity: .38; }
@@ -212,8 +218,8 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.1; text-w
 .slot::before { content: ""; position: absolute; bottom: 0; width: 60%; height: .55rem; border-radius: 50%; background: #0003; }
 .slot .doll { position: relative; flex: none; }
 .slot-3 .doll { height: 4.1rem; }
-.slot-2 .doll { height: 2.9rem; }
-.slot-1 .doll { height: 1.9rem; }
+.slot-2 .doll { height: 2.6rem; }
+.slot-1 .doll { height: 1.45rem; }
 .slot:enabled:hover { background: #ffffff0f; }
 .slot.is-selected { background: #ffffff1a; box-shadow: inset 0 0 0 2px var(--cream); }
 .slot.is-held .doll { rotate: 12deg; opacity: .75; }
@@ -244,7 +250,7 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.1; text-w
   .panel-head { flex-wrap: wrap; row-gap: .2rem; }
   .reserve { grid-template-columns: 1fr 1fr; height: auto; gap: .6rem .3rem; margin-top: .9rem; }
   .slot-1 { height: 3.6rem; } .slot-2 { height: 5.2rem; } .slot-3 { height: 7.2rem; }
-  .slot-1 .doll { height: 3.1rem; } .slot-2 .doll { height: 4.7rem; } .slot-3 .doll { height: 6.7rem; }
+  .slot-1 .doll { height: 2.2rem; } .slot-2 .doll { height: 4.2rem; } .slot-3 .doll { height: 6.9rem; }
 }
 
 /* Très petit téléphone : réserves plus basses pour tout garder à l'écran. */
@@ -254,7 +260,7 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.1; text-w
   .status { min-height: 3.75rem; }
   .status-title { font-size: 1.25rem; }
   .reserve { height: 3.1rem; margin-top: 0; }
-  .slot-3 .doll { height: 2.8rem; } .slot-2 .doll { height: 2.1rem; } .slot-1 .doll { height: 1.4rem; }
+  .slot-3 .doll { height: 2.9rem; } .slot-2 .doll { height: 1.9rem; } .slot-1 .doll { height: 1.1rem; }
 }
 
 /* Téléphone couché : réserves de part et d'autre du plateau. */
@@ -271,7 +277,7 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.1; text-w
   .panel-you { grid-area: you; align-self: end; }
   .panel-them { grid-area: them; align-self: end; }
   .reserve { height: 3.4rem; }
-  .slot-3 .doll { height: 3rem; } .slot-2 .doll { height: 2.2rem; } .slot-1 .doll { height: 1.5rem; }
+  .slot-3 .doll { height: 3.1rem; } .slot-2 .doll { height: 2rem; } .slot-1 .doll { height: 1.15rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

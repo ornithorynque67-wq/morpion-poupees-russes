@@ -11,7 +11,7 @@ export function RulesButton({ className }: { className: string }) {
           <h2>Règles du jeu</h2>
           <p>Alignez trois pions visibles de votre couleur : en ligne, en colonne ou en diagonale.</p>
           <ul>
-            <li>Chacun dispose de 2 petits, 2 moyens et 2 grands pions.</li>
+            <li>Chacun dispose de 2 petits pions (les bébés tout ronds), 2 moyens et 2 grands (ceux qui portent une couronne).</li>
             <li>À votre tour, posez un pion de votre réserve ou déplacez un de vos pions visibles.</li>
             <li>Un pion peut en recouvrir un autre, de n'importe quelle couleur, s'il est strictement plus grand.</li>
             <li>Un pion recouvert reste en place et ne peut plus bouger.</li>
