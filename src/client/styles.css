@@ -49,6 +49,7 @@ h1, h2 { font-family: var(--display); font-weight: 400; line-height: 1.1; text-w
 .button:active:enabled { transform: scale(.98); }
 .button.primary { background: var(--gold); border-color: var(--gold); color: var(--ink); }
 .button.primary:hover:enabled { background: #ffcf5e; }
+.button-hint { display: block; font-weight: 400; font-size: .88rem; opacity: .75; }
 .button.quiet { background: none; border-color: transparent; color: var(--mist); }
 .button.quiet:hover { color: var(--cream); }
 .button:disabled { opacity: .55; }

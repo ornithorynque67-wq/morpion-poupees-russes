@@ -1,14 +1,23 @@
 import { useState, type FormEvent } from "react";
+import type { Level } from "../../ai/search.ts";
 import { CODE_LENGTH, isValidCode, normalizeCode } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { useInstall } from "../install.ts";
 import { newToken, session } from "../session.ts";
+import { LEVEL_NAMES } from "../text.ts";
+import { newSoloGame } from "../useSolo.ts";
 import { Doll } from "./Doll.tsx";
 import { NameField } from "./NameField.tsx";
 import { RulesButton } from "./Rules.tsx";
 
-export function Home({ onOpen, badLink }: { onOpen: (code: string) => void; badLink: boolean }) {
-  const [mode, setMode] = useState<"menu" | "create" | "join">("menu");
+interface HomeProps {
+  onOpen: (code: string) => void;
+  onSolo: () => void;
+  badLink: boolean;
+}
+
+export function Home({ onOpen, onSolo, badLink }: HomeProps) {
+  const [mode, setMode] = useState<"menu" | "create" | "join" | "solo">("menu");
   const last = session.lastGame();
   const install = useInstall();
 
@@ -25,6 +34,7 @@ export function Home({ onOpen, badLink }: { onOpen: (code: string) => void; badL
         <div className="stack">
           <button className="button primary" onClick={() => setMode("create")}>Créer une partie</button>
           <button className="button" onClick={() => setMode("join")}>Rejoindre une partie</button>
+          <button className="button" onClick={() => setMode("solo")}>Jouer contre l'ordinateur</button>
           {last && <button className="button quiet" onClick={() => onOpen(last)}>Reprendre la partie {last}</button>}
           {install && <button className="button quiet" onClick={install}>Installer l'application</button>}
           <RulesButton className="button quiet" />
@@ -32,7 +42,37 @@ export function Home({ onOpen, badLink }: { onOpen: (code: string) => void; badL
       )}
       {mode === "create" && <CreateForm onOpen={onOpen} onBack={() => setMode("menu")} />}
       {mode === "join" && <JoinForm onOpen={onOpen} onBack={() => setMode("menu")} />}
+      {mode === "solo" && <LevelChoice onSolo={onSolo} onBack={() => setMode("menu")} />}
     </main>
+  );
+}
+
+const LEVEL_HINTS: Record<Level, string> = {
+  easy: "Il joue souvent au hasard",
+  medium: "Il bloque vos menaces",
+  hard: "Il calcule plusieurs coups à l'avance",
+};
+
+function LevelChoice({ onSolo, onBack }: { onSolo: () => void; onBack: () => void }) {
+  const saved = session.solo();
+  const start = (level: Level) => {
+    session.saveSolo(newSoloGame(level));
+    onSolo();
+  };
+  return (
+    <div className="stack">
+      {saved?.game.lastMove && !saved.game.result && (
+        <button className="button primary" onClick={onSolo}>
+          Reprendre la partie en cours<span className="button-hint">Niveau {LEVEL_NAMES[saved.level].toLowerCase()}</span>
+        </button>
+      )}
+      {(["easy", "medium", "hard"] as const).map((level) => (
+        <button key={level} className="button" onClick={() => start(level)}>
+          {LEVEL_NAMES[level]}<span className="button-hint">{LEVEL_HINTS[level]}</span>
+        </button>
+      ))}
+      <button className="button quiet" onClick={onBack}>Retour</button>
+    </div>
   );
 }
 

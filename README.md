@@ -7,6 +7,7 @@ Jeu à deux joueurs, à distance et en temps réel, inspiré de Gobblet.
 | Dossier | Rôle |
 | --- | --- |
 | `src/engine` | Règles du jeu : fonctions pures, sans réseau ni interface. |
+| `src/ai` | Ordinateur : recherche des coups, exécutée dans le navigateur (Web Worker). |
 | `src/shared` | Messages échangés entre le navigateur et le serveur. |
 | `src/worker` | Serveur Cloudflare : une instance `GameRoom` (Durable Object) et sa base SQLite par partie. |
 | `src/client` | Interface React. Elle n'envoie que des intentions de coup. |
@@ -24,6 +25,9 @@ Le serveur est la seule autorité : il valide chaque coup, l'enregistre, puis en
 4. Sinon la partie est nulle si la même position (pions cachés et trait compris) apparaît pour la troisième fois.
 
 Le premier joueur est tiré au sort, puis on alterne à chaque revanche.
+
+Contre l'ordinateur, la partie se joue entièrement dans le navigateur avec le même moteur de règles, et
+l'ordinateur se souvient des pions recouverts comme un joueur attentif.
 
 ## Commandes
 

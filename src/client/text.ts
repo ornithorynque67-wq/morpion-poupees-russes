@@ -1,8 +1,17 @@
+import type { Level } from "../ai/search.ts";
 import type { Size } from "../engine/types.ts";
 import type { ServerErrorCode } from "../shared/protocol.ts";
 
 export const SIZE_NAMES: Record<Size, string> = { 1: "petit", 2: "moyen", 3: "grand" };
 export const COLOR_NAMES = ["rouge", "or"] as const;
+export const LEVEL_NAMES: Record<Level, string> = { easy: "Facile", medium: "Moyen", hard: "Difficile" };
+export const COMPUTER_NAME = "L'ordinateur";
+
+/** « de Boris », « d'Anna », « de l'ordinateur ». */
+export function ofPlayer(name: string): string {
+  if (name === COMPUTER_NAME) return "de l'ordinateur";
+  return /^[aeiouyàâäéèêëîïôöùûü]/i.test(name) ? `d'${name}` : `de ${name}`;
+}
 
 export const ERROR_TEXT: Record<ServerErrorCode, string> = {
   GAME_OVER: "La partie est terminée.",

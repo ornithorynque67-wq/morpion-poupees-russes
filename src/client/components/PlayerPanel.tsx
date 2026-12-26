@@ -25,7 +25,7 @@ export function PlayerPanel(props: PlayerPanelProps) {
       <div className="panel-head">
         <span className="swatch" />
         <span className="panel-name">{player.name}</span>
-        <span className="panel-tag">{isYou ? `vous, ${COLOR_NAMES[seat]}` : COLOR_NAMES[seat]}</span>
+        <span className="panel-tag">{isYou && player.name !== "Vous" ? `vous, ${COLOR_NAMES[seat]}` : COLOR_NAMES[seat]}</span>
         {!player.connected && <span className="panel-away">déconnecté</span>}
       </div>
       <div className="reserve">

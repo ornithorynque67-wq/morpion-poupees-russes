@@ -3,7 +3,7 @@ import { canLandOn, opponentOf } from "../../engine/rules.ts";
 import type { Move, Piece, Seat } from "../../engine/types.ts";
 import type { GameView } from "../../engine/view.ts";
 import type { RoomView } from "../../shared/protocol.ts";
-import { ERROR_TEXT } from "../text.ts";
+import { COMPUTER_NAME, ERROR_TEXT, ofPlayer } from "../text.ts";
 import { usePieceMotion } from "../usePieceMotion.ts";
 import { Board } from "./Board.tsx";
 import { PlayerPanel } from "./PlayerPanel.tsx";
@@ -83,13 +83,13 @@ function describe(room: RoomView, game: GameView, hasSelection: boolean): [title
       ? "Trois pions alignés."
       : won
         ? `${opponent} a soulevé un pion et dévoilé votre ligne.`
-        : `Vous avez soulevé un pion et dévoilé la ligne de ${opponent}.`;
+        : `Vous avez soulevé un pion et dévoilé la ligne ${ofPlayer(opponent)}.`;
     return [won ? "Vous avez gagné !" : `${opponent} a gagné`, detail];
   }
   const warning = game.repetitions === 2 ? "Position déjà vue deux fois : nul à la troisième." : null;
   return game.turn === you
     ? ["À vous de jouer", warning ?? (hasSelection ? "Choisissez la case d'arrivée." : "Posez un pion ou déplacez-en un.")]
-    : [`Au tour de ${opponent}`, warning ?? "Patientez pendant son coup."];
+    : [`Au tour ${ofPlayer(opponent)}`, warning ?? (opponent === COMPUTER_NAME ? "Il réfléchit…" : "Patientez pendant son coup.")];
 }
 
 function Status({ room, game, hasSelection, onRematch }: {

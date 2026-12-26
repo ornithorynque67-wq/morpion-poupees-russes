@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { isValidCode, normalizeCode } from "../shared/protocol.ts";
 import { Entrance } from "./components/Entrance.tsx";
 import { Home } from "./components/Home.tsx";
+import { Solo } from "./components/Solo.tsx";
 
 const codeFromPath = (path: string) => {
   const match = /^\/p\/([^/]+)\/?$/.exec(path);
@@ -23,8 +24,9 @@ export function App() {
     scrollTo(0, 0);
   }, []);
 
+  if (path === "/solo") return <Solo onLeave={() => go("/")} />;
   const code = codeFromPath(path);
   return code !== null && isValidCode(code)
     ? <Entrance key={code} code={code} onLeave={() => go("/")} />
-    : <Home onOpen={(next) => go(`/p/${next}`)} badLink={code !== null} />;
+    : <Home onOpen={(next) => go(`/p/${next}`)} onSolo={() => go("/solo")} badLink={code !== null} />;
 }

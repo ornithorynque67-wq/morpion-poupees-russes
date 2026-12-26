@@ -72,6 +72,25 @@ try {
   await Promise.all([anna, boris].map((p) => p.locator(".board").waitFor()));
   step(`création et arrivée du deuxième joueur avec le code ${code}`);
 
+  const solo = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await solo.goto(base);
+  await solo.getByRole("button", { name: "Jouer contre l'ordinateur" }).click();
+  await shot(solo, "8-niveaux");
+  await solo.getByRole("button", { name: /^Difficile/ }).click();
+  const placed = (page, seat) => page.locator(`.board .standing[data-piece^="${seat}-"]`);
+  await solo.getByText("À vous de jouer").waitFor();
+  const before = await placed(solo, 1).count();
+  await solo.locator('.reserve [data-piece="0-3a"]').click();
+  await solo.locator(".cell.is-target").last().click();
+  await solo.getByText("Il réfléchit").waitFor();
+  await solo.getByText("À vous de jouer").waitFor();
+  assert.ok((await solo.locator(".panel-them .slot[data-piece]").count()) < 6 - before);
+  await solo.reload();
+  await placed(solo, 0).first().waitFor();
+  await shot(solo, "9-solo");
+  await solo.context().close();
+  step("contre l'ordinateur : il répond, et la partie survit au rechargement");
+
   const late = await device({});
   await late.goto(`${base}/p/${code}`);
   await late.getByRole("heading", { name: "Partie complète" }).waitFor();
