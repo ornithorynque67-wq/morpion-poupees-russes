@@ -1,0 +1,231 @@
+import { DurableObject } from "cloudflare:workers";
+import { applyMove, createGame, opponentOf } from "../engine/rules.ts";
+import type { GameState, Seat } from "../engine/types.ts";
+import { toView } from "../engine/view.ts";
+import {
+  CLOSE_EXPIRED, CLOSE_UNAUTHORIZED, PING, PONG, WS_PROTOCOL,
+  type ClientMessage, type JoinResult, type PlayerView, type RoomLookup, type RoomView, type ServerMessage,
+} from "../shared/protocol.ts";
+import { parseClientMessage } from "./messages.ts";
+
+const PRESENCE_CHECK_MS = 30_000;
+/** Au-delà d'une minute : les navigateurs ralentissent les onglets en arrière-plan. */
+const SILENCE_LIMIT_MS = 75_000;
+export const ROOM_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface Player {
+  readonly token: string;
+  readonly name: string;
+}
+
+interface Room {
+  readonly code: string;
+  readonly players: readonly [Player, Player | null];
+  readonly game: GameState | null;
+  readonly starter: Seat;
+  readonly revision: number;
+  readonly rematch: readonly [boolean, boolean];
+  readonly lastActivity: number;
+}
+
+/** Une partie. Seule autorité sur son état : les navigateurs n'envoient que des intentions. */
+export class GameRoom extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
+  }
+
+  /** Renvoie false si ce code est déjà utilisé par une autre partie. */
+  create(code: string, token: string, name: string): boolean {
+    if (this.load()) return false;
+    this.save({
+      code,
+      players: [{ token, name }, null],
+      game: null,
+      starter: crypto.getRandomValues(new Uint8Array(1))[0] % 2 === 0 ? 0 : 1,
+      revision: 0,
+      rematch: [false, false],
+      lastActivity: Date.now(),
+    });
+    return true;
+  }
+
+  lookup(token: string): RoomLookup {
+    const room = this.load();
+    if (!room) return { status: "missing" };
+    if (seatOf(room, token) !== null) return { status: "seated" };
+    return room.players[1] ? { status: "full" } : { status: "open", hostName: room.players[0].name };
+  }
+
+  /** Sans effet si ce jeton a déjà une place : la requête peut être répétée. */
+  join(token: string, name: string): JoinResult {
+    const room = this.load();
+    if (!room) return "missing";
+    if (seatOf(room, token) !== null) return "joined";
+    if (room.players[1]) return "full";
+    this.commit({
+      ...room,
+      players: [room.players[0], { token, name }],
+      game: createGame(room.starter),
+      revision: room.revision + 1,
+    });
+    return "joined";
+  }
+
+  override async fetch(request: Request): Promise<Response> {
+    const token = request.headers.get("Sec-WebSocket-Protocol")?.split(",")[1]?.trim() ?? "";
+    const headers = { "Sec-WebSocket-Protocol": WS_PROTOCOL };
+    const { 0: client, 1: server } = new WebSocketPair();
+    const room = this.load();
+    const seat = room && seatOf(room, token);
+
+    if (!room || seat === null) {
+      // Un refus HTTP serait indiscernable d'une panne réseau côté navigateur.
+      server.accept();
+      server.close(room ? CLOSE_UNAUTHORIZED : CLOSE_EXPIRED, "refused");
+      return new Response(null, { status: 101, webSocket: client, headers });
+    }
+
+    this.ctx.acceptWebSocket(server, [seatTag(seat)]);
+    server.serializeAttachment({ connectedAt: Date.now() });
+    this.broadcast(room);
+    await this.ctx.storage.setAlarm(Date.now() + PRESENCE_CHECK_MS);
+    return new Response(null, { status: 101, webSocket: client, headers });
+  }
+
+  override webSocketMessage(socket: WebSocket, raw: string | ArrayBuffer): void {
+    const room = this.load();
+    if (!room) return socket.close(CLOSE_EXPIRED, "expired");
+    const seat: Seat = this.ctx.getTags(socket).includes(seatTag(0)) ? 0 : 1;
+    const message = parseClientMessage(raw);
+    if (!message) return send(socket, { type: "error", code: "BAD_MESSAGE" });
+    this.handle(room, seat, socket, message);
+  }
+
+  override webSocketClose(socket: WebSocket): void {
+    this.onSocketGone(socket);
+  }
+
+  override webSocketError(socket: WebSocket): void {
+    this.onSocketGone(socket);
+  }
+
+  /** Repère les connexions mortes, puis supprime les parties abandonnées. */
+  override async alarm(): Promise<void> {
+    const room = this.load();
+    if (!room) return;
+
+    const now = Date.now();
+    for (const socket of this.ctx.getWebSockets()) {
+      const { connectedAt } = socket.deserializeAttachment() as { connectedAt: number };
+      const lastPing = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? connectedAt;
+      if (now - lastPing > SILENCE_LIMIT_MS) {
+        socket.close(1001, "silent");
+        this.onSocketGone(socket);
+      }
+    }
+
+    const expiresAt = room.lastActivity + ROOM_LIFETIME_MS;
+    if (now >= expiresAt) {
+      for (const socket of this.ctx.getWebSockets()) socket.close(CLOSE_EXPIRED, "expired");
+      await this.ctx.storage.deleteAll();
+      return;
+    }
+    const watching = this.openSockets().length > 0;
+    await this.ctx.storage.setAlarm(watching ? now + PRESENCE_CHECK_MS : expiresAt);
+  }
+
+  private handle(room: Room, seat: Seat, socket: WebSocket, message: ClientMessage): void {
+    if (!room.game) return send(socket, { type: "error", code: "NO_GAME" });
+
+    if (message.type === "move") {
+      // Un coup calculé sur un état périmé (doublon, reconnexion) n'est jamais joué.
+      if (message.revision !== room.revision) {
+        send(socket, { type: "error", code: "STALE" });
+        return send(socket, { type: "state", room: this.viewFor(room, seat) });
+      }
+      const outcome = applyMove(room.game, seat, message.move);
+      if (!outcome.ok) return send(socket, { type: "error", code: outcome.error });
+      return this.commit({ ...room, game: outcome.state, revision: room.revision + 1 });
+    }
+
+    if (!room.game.result) return;
+    if (!room.rematch[opponentOf(seat)]) {
+      return this.commit({ ...room, rematch: seat === 0 ? [true, false] : [false, true] });
+    }
+    const starter = opponentOf(room.starter);
+    this.commit({
+      ...room, starter,
+      game: createGame(starter),
+      revision: room.revision + 1,
+      rematch: [false, false],
+    });
+  }
+
+  private onSocketGone(gone: WebSocket): void {
+    const room = this.load();
+    if (room) this.broadcast(room, gone);
+  }
+
+  private load(): Room | null {
+    return this.ctx.storage.kv.get<Room>("room") ?? null;
+  }
+
+  private save(room: Room): void {
+    this.ctx.storage.kv.put("room", room);
+    if (this.openSockets().length === 0) {
+      void this.ctx.storage.setAlarm(room.lastActivity + ROOM_LIFETIME_MS);
+    }
+  }
+
+  private commit(room: Room): void {
+    const updated = { ...room, lastActivity: Date.now() };
+    this.save(updated);
+    this.broadcast(updated);
+  }
+
+  private openSockets(seat?: Seat, except?: WebSocket): WebSocket[] {
+    return this.ctx
+      .getWebSockets(seat === undefined ? undefined : seatTag(seat))
+      .filter((s) => s !== except && s.readyState === WebSocket.OPEN);
+  }
+
+  private broadcast(room: Room, except?: WebSocket): void {
+    for (const seat of [0, 1] as const) {
+      const message: ServerMessage = { type: "state", room: this.viewFor(room, seat, except) };
+      for (const socket of this.openSockets(seat, except)) send(socket, message);
+    }
+  }
+
+  private viewFor(room: Room, you: Seat, except?: WebSocket): RoomView {
+    const player = (seat: Seat, { name }: Player): PlayerView => ({
+      name,
+      connected: this.openSockets(seat, except).length > 0,
+    });
+    const [host, guest] = room.players;
+    return {
+      code: room.code,
+      you,
+      players: [player(0, host), guest && player(1, guest)],
+      game: room.game && toView(room.game),
+      revision: room.revision,
+      rematch: room.rematch,
+    };
+  }
+}
+
+const seatTag = (seat: Seat) => `seat-${seat}`;
+
+function seatOf(room: Room, token: string): Seat | null {
+  if (token === room.players[0].token) return 0;
+  if (room.players[1] && token === room.players[1].token) return 1;
+  return null;
+}
+
+function send(socket: WebSocket, message: ServerMessage): void {
+  try {
+    socket.send(JSON.stringify(message));
+  } catch {
+    // Connexion coupée entre-temps : webSocketClose préviendra l'adversaire.
+  }
+}

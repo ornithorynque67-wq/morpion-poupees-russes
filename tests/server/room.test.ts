@@ -1,0 +1,216 @@
+import { env, evictDurableObject, runDurableObjectAlarm, runInDurableObject, SELF } from "cloudflare:test";
+import { describe, expect, it, vi } from "vitest";
+import type { Move } from "../../src/engine/types.ts";
+import type { ClientMessage, RoomView, ServerMessage } from "../../src/shared/protocol.ts";
+import { ROOM_LIFETIME_MS } from "../../src/worker/gameRoom.ts";
+
+const BASE = "https://morpion.test";
+const newToken = () => crypto.randomUUID().replaceAll("-", "");
+
+const post = (path: string, token: string, name: string) =>
+  SELF.fetch(BASE + path, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name }),
+  });
+
+const lookup = async (code: string, token = newToken()) =>
+  (await SELF.fetch(`${BASE}/api/games/${code}`, { headers: { Authorization: `Bearer ${token}` } })).json();
+
+/** Un vrai client WebSocket, comme celui du navigateur. */
+class Client {
+  messages: ServerMessage[] = [];
+  closeCode: number | null = null;
+  private constructor(readonly socket: WebSocket) {
+    socket.addEventListener("message", (e) => { this.messages.push(JSON.parse(e.data as string)); });
+    socket.addEventListener("close", (e) => { this.closeCode = e.code; });
+    socket.accept();
+  }
+  static async open(code: string, token: string) {
+    const response = await SELF.fetch(`${BASE}/api/games/${code}/ws`, {
+      headers: { Upgrade: "websocket", "Sec-WebSocket-Protocol": `morpion, ${token}` },
+    });
+    expect(response.status).toBe(101);
+    return new Client(response.webSocket!);
+  }
+  get room(): RoomView {
+    const states = this.messages.filter((m) => m.type === "state");
+    return states[states.length - 1].room;
+  }
+  until(check: (c: Client) => unknown) {
+    return vi.waitFor(() => { if (!check(this)) throw new Error("pas encore"); }, { timeout: 3000, interval: 5 });
+  }
+  send(message: ClientMessage) { this.socket.send(JSON.stringify(message)); }
+  async play(move: Move) {
+    const { revision } = this.room;
+    this.send({ type: "move", revision, move });
+    await this.until((c) => c.room.revision > revision);
+  }
+  async refused(message: ClientMessage | string) {
+    const count = this.messages.length;
+    this.socket.send(typeof message === "string" ? message : JSON.stringify(message));
+    await this.until((c) => c.messages.length > count);
+    const answer = this.messages[count];
+    return answer.type === "error" ? answer.code : "ACCEPTÉ";
+  }
+}
+
+async function startGame() {
+  const tokens = [newToken(), newToken()];
+  const { code } = (await (await post("/api/games", tokens[0], "Anna")).json()) as { code: string };
+  expect(await (await post(`/api/games/${code}/join`, tokens[1], "Boris")).json()).toEqual({ result: "joined" });
+  const clients = [await Client.open(code, tokens[0]), await Client.open(code, tokens[1])];
+  await Promise.all(clients.map((c) => c.until((x) => x.messages.length && x.room.players[1]?.connected)));
+  const s = clients[0].room.game!.turn;
+  const o = s === 0 ? 1 : 0;
+  return { code, tokens, clients, s, o, starter: clients[s], other: clients[o] };
+}
+
+const place = (pieceId: string, to: number): Move => ({ kind: "place", pieceId, to });
+const move = (pieceId: string, to: number): Move => ({ kind: "move", pieceId, to });
+
+describe("salon", () => {
+  it("crée un code, accueille un deuxième joueur, refuse un troisième", async () => {
+    const host = newToken();
+    const created = await post("/api/games", host, "  Anna  ");
+    expect(created.status).toBe(201);
+    const { code } = (await created.json()) as { code: string };
+    expect(code).toMatch(/^[A-HJKMNP-Z2-9]{6}$/);
+    expect(await lookup(code)).toEqual({ status: "open", hostName: "Anna" });
+    expect(await lookup(code, host)).toEqual({ status: "seated" });
+
+    const guest = newToken();
+    for (let i = 0; i < 2; i++) {
+      expect(await (await post(`/api/games/${code}/join`, guest, "Boris")).json()).toEqual({ result: "joined" });
+    }
+    expect(await (await post(`/api/games/${code}/join`, newToken(), "Intrus")).json()).toEqual({ result: "full" });
+    expect(await lookup(code)).toEqual({ status: "full" });
+  });
+
+  it("refuse les codes inconnus, les noms vides et les jetons mal formés", async () => {
+    expect(await lookup("ZZZZZZ")).toEqual({ status: "missing" });
+    expect(await (await post("/api/games/ZZZZZZ/join", newToken(), "X")).json()).toEqual({ result: "missing" });
+    expect((await post("/api/games", newToken(), "   ")).status).toBe(400);
+    expect((await post("/api/games", "court", "Anna")).status).toBe(400);
+  });
+
+  it("ferme la connexion d'un intrus sans rien lui envoyer", async () => {
+    const { code } = await startGame();
+    const intruder = await Client.open(code, newToken());
+    await intruder.until((c) => c.closeCode === 4001);
+    expect(intruder.messages).toEqual([]);
+  });
+});
+
+describe("partie en temps réel", () => {
+  it("transmet chaque coup aux deux joueurs", async () => {
+    const { starter, other, s, o } = await startGame();
+    await starter.play(place(`${s}-2a`, 4));
+    await other.until((c) => c.room.game!.cells[4]?.id === `${s}-2a`);
+    expect(other.room.game!.turn).toBe(o);
+  });
+
+  it("refuse côté serveur les coups illégaux et les messages falsifiés", async () => {
+    const { starter, other, s, o } = await startGame();
+    const revision = starter.room.revision;
+    expect(await other.refused({ type: "move", revision, move: place(`${o}-1a`, 0) })).toBe("NOT_YOUR_TURN");
+    expect(await starter.refused({ type: "move", revision, move: place(`${o}-1a`, 0) })).toBe("NOT_YOUR_PIECE");
+    expect(await starter.refused("{pas du json")).toBe("BAD_MESSAGE");
+    expect(await starter.refused('{"type":"state","room":{}}')).toBe("BAD_MESSAGE");
+    expect(await starter.refused("null")).toBe("BAD_MESSAGE");
+    await starter.play(place(`${s}-1a`, 0));
+    expect(await starter.refused({ type: "move", revision: revision + 1, move: place(`${s}-1b`, 1) })).toBe("NOT_YOUR_TURN");
+  });
+
+  it("ignore un coup envoyé en double", async () => {
+    const { starter, s } = await startGame();
+    const message = { type: "move", revision: starter.room.revision, move: place(`${s}-1a`, 0) } as const;
+    starter.send(message);
+    starter.send(message);
+    await starter.until((c) => c.messages.some((m) => m.type === "error"));
+    expect(starter.messages.find((m) => m.type === "error")).toEqual({ type: "error", code: "STALE" });
+    expect(starter.room.revision).toBe(message.revision + 1);
+  });
+
+  it("applique le dévoilement, sans jamais révéler les pions cachés avant", async () => {
+    const { starter, other, s, o } = await startGame();
+    const turns: [Client, Move][] = [
+      [starter, place(`${s}-1a`, 8)], [other, place(`${o}-2a`, 1)],
+      [starter, place(`${s}-3a`, 1)], [other, place(`${o}-1a`, 0)],
+      [starter, place(`${s}-2a`, 7)], [other, place(`${o}-1b`, 2)],
+    ];
+    for (const [client, m] of turns) {
+      await client.play(m);
+      const { revision } = client.room;
+      await Promise.all([starter, other].map((c) => c.until((x) => x.room.revision === revision)));
+    }
+    for (const c of [starter, other]) {
+      expect(JSON.stringify(c.room)).not.toContain(`${o}-2a`);
+    }
+    // Ce déplacement alignerait 6-7-8, mais il dévoile la ligne adverse 0-1-2.
+    await starter.play(move(`${s}-3a`, 6));
+    await other.until((c) => c.room.game!.result);
+    for (const c of [starter, other]) {
+      expect(c.room.game!.result).toEqual({ kind: "win", winner: o, reason: "reveal", lines: [[0, 1, 2]] });
+      expect(c.room.game!.inHand?.id).toBe(`${s}-3a`);
+    }
+
+    starter.send({ type: "rematch" });
+    await other.until((c) => c.room.rematch[s]);
+    expect(other.room.game!.result).not.toBeNull();
+    other.send({ type: "rematch" });
+    await starter.until((c) => c.room.game!.result === null);
+    expect(starter.room.game!.turn).toBe(o);
+    expect(starter.room.game!.reserves[0]).toHaveLength(6);
+  });
+});
+
+describe("déconnexion et conservation", () => {
+  it("prévient l'adversaire puis rend sa place au joueur qui revient", async () => {
+    const { code, tokens, starter, other, s } = await startGame();
+    await starter.play(place(`${s}-3a`, 4));
+    starter.socket.close(1000);
+    await other.until((c) => !c.room.players[s]!.connected);
+
+    const back = await Client.open(code, tokens[s]);
+    await back.until((c) => c.messages.length);
+    expect(back.room.you).toBe(s);
+    expect(back.room.game!.cells[4]?.id).toBe(`${s}-3a`);
+    await other.until((c) => c.room.players[s]!.connected);
+  });
+
+  it("retrouve l'état en base après un arrêt du serveur, connexions comprises", async () => {
+    const { code, starter, other, s, o } = await startGame();
+    await starter.play(place(`${s}-3a`, 4));
+    await other.until((c) => c.room.game!.cells[4]);
+    await evictDurableObject(env.GAME_ROOM.getByName(code));
+    await other.play(place(`${o}-1a`, 0));
+    await starter.until((c) => c.room.game!.cells[0]?.id === `${o}-1a`);
+    expect(starter.room.game!.cells[4]?.id).toBe(`${s}-3a`);
+  });
+
+  it("supprime une partie inactive depuis sept jours, pas avant", async () => {
+    const token = newToken();
+    const { code } = (await (await post("/api/games", token, "Anna")).json()) as { code: string };
+    const stub = env.GAME_ROOM.getByName(code);
+    await runDurableObjectAlarm(stub);
+    expect(await lookup(code, token)).toEqual({ status: "seated" });
+    await runInDurableObject(stub, (_, state) => {
+      const room = state.storage.kv.get<{ lastActivity: number }>("room")!;
+      state.storage.kv.put("room", { ...room, lastActivity: Date.now() - ROOM_LIFETIME_MS });
+    });
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await lookup(code, token)).toEqual({ status: "missing" });
+  });
+
+  it("déclare absent un joueur dont la connexion ne répond plus", async () => {
+    const { code, starter, other, s } = await startGame();
+    const stub = env.GAME_ROOM.getByName(code);
+    await runInDurableObject(stub, (_, state) => {
+      state.getWebSockets(`seat-${s}`)[0].serializeAttachment({ connectedAt: Date.now() - 100_000 });
+    });
+    await runDurableObjectAlarm(stub);
+    await other.until((c) => !c.room.players[s]!.connected);
+    await starter.until((c) => c.closeCode === 1001);
+  });
+});

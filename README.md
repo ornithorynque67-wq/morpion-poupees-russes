@@ -1,1 +1,61 @@
-# morpion-poupees-russes
+# Morpion à poupées russes
+
+Jeu à deux joueurs, à distance et en temps réel, inspiré de Gobblet.
+
+## Architecture
+
+| Dossier | Rôle |
+| --- | --- |
+| `src/engine` | Règles du jeu : fonctions pures, sans réseau ni interface. |
+| `src/shared` | Messages échangés entre le navigateur et le serveur. |
+| `src/worker` | Serveur Cloudflare : une instance `GameRoom` (Durable Object) et sa base SQLite par partie. |
+| `src/client` | Interface React. Elle n'envoie que des intentions de coup. |
+| `tests` | Tests des règles, du serveur et parcours complet à deux navigateurs. |
+
+Le serveur est la seule autorité : il valide chaque coup, l'enregistre, puis envoie à chacun une vue
+**sans les pions recouverts**. Chaque case est une pile, dont rien n'est jamais supprimé.
+
+### Résolution d'un déplacement (`applyMove` dans `src/engine/rules.ts`)
+
+1. Le pion est soulevé.
+2. Si une ligne adverse apparaît, l'adversaire gagne immédiatement. Le pion reste « en main » (`inHand`) :
+   ni une ligne du joueur, ni un blocage sur la case d'arrivée n'y change rien.
+3. Sinon le pion est posé, et l'on cherche une ligne du joueur.
+4. Sinon la partie est nulle si la même position (pions cachés et trait compris) apparaît pour la troisième fois.
+
+Le premier joueur est tiré au sort, puis on alterne à chaque revanche.
+
+## Commandes
+
+Il faut Node.js 22 ou plus récent.
+
+```bash
+npm install
+npm run dev        # http://localhost:8787
+npm test           # règles et serveur
+npm run typecheck
+npm run e2e        # deux navigateurs jouent une partie
+```
+
+`npm run e2e` demande Playwright : `npm install --no-save playwright && npx playwright install chromium`.
+`URL=https://votre-adresse npm run e2e` lance le même parcours sur l'application en ligne.
+
+Pour jouer les deux rôles sur un seul ordinateur, ouvrez l'invitation dans une fenêtre privée : le navigateur
+retient la place de chaque joueur.
+
+## Mise en ligne
+
+```bash
+npx wrangler login
+npm run deploy
+```
+
+La seconde commande affiche l'adresse publique en `workers.dev`.
+
+## Bon à savoir
+
+- La place d'un joueur est liée à un jeton secret gardé dans son navigateur. S'il efface ses données de
+  navigation, il ne peut plus reprendre la partie.
+- Une partie sans activité pendant sept jours est effacée (`ROOM_LIFETIME_MS`).
+- Une fermeture de page est signalée aussitôt à l'adversaire. Une coupure brutale du réseau l'est en
+  deux minutes au plus.

@@ -1,0 +1,21 @@
+import type { Size } from "../engine/types.ts";
+import type { ServerErrorCode } from "../shared/protocol.ts";
+
+export const SIZE_NAMES: Record<Size, string> = { 1: "petit", 2: "moyen", 3: "grand" };
+export const COLOR_NAMES = ["rouge", "or"] as const;
+
+export const ERROR_TEXT: Record<ServerErrorCode, string> = {
+  GAME_OVER: "La partie est terminée.",
+  NOT_YOUR_TURN: "Ce n'est pas votre tour.",
+  UNKNOWN_PIECE: "Ce pion n'existe pas.",
+  NOT_YOUR_PIECE: "Ce pion appartient à votre adversaire.",
+  ALREADY_PLACED: "Ce pion est déjà sur le plateau.",
+  NOT_ON_BOARD: "Ce pion est encore dans la réserve.",
+  PIECE_COVERED: "Ce pion est recouvert, il ne peut pas bouger.",
+  INVALID_CELL: "Cette case n'existe pas.",
+  SAME_CELL: "Choisissez une autre case.",
+  TOO_SMALL: "Il faut un pion strictement plus grand pour recouvrir celui-ci.",
+  STALE: "Le plateau a changé entre-temps. Rejouez votre coup.",
+  NO_GAME: "La partie n'a pas encore commencé.",
+  BAD_MESSAGE: "Le serveur n'a pas compris ce coup. Réessayez.",
+};

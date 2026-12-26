@@ -1,0 +1,62 @@
+import { useState } from "react";
+import type { GameView } from "../../engine/view.ts";
+import type { Piece } from "../../engine/types.ts";
+import { Doll, pieceLabel } from "./Doll.tsx";
+
+interface BoardProps {
+  game: GameView;
+  revision: number;
+  selectedId: string | null;
+  targets: ReadonlySet<number>;
+  onCell: (cell: number) => void;
+}
+
+/** Pion qui vient d'être recouvert : affiché jusqu'à l'atterrissage de l'autre. */
+interface Swallowed { cell: number; piece: Piece }
+
+function findSwallowed(before: GameView["cells"], game: GameView): Swallowed | null {
+  const move = game.lastMove;
+  if (!move || game.inHand) return null;
+  const piece = before[move.to];
+  return piece && piece.id !== move.pieceId ? { cell: move.to, piece } : null;
+}
+
+export function Board({ game, revision, selectedId, targets, onCell }: BoardProps) {
+  const [shown, setShown] = useState({ revision, cells: game.cells, swallowed: null as Swallowed | null, fresh: false });
+  if (shown.revision !== revision) {
+    setShown({ revision, cells: game.cells, swallowed: findSwallowed(shown.cells, game), fresh: true });
+  }
+
+  const winning = new Set(game.result?.kind === "win" ? game.result.lines.flat() : []);
+  const move = game.lastMove;
+
+  return (
+    <div className="board" role="group" aria-label="Plateau">
+      {game.cells.map((piece, cell) => {
+        const revealed = shown.fresh && move?.from === cell && piece !== null;
+        const landed = move?.to === cell && !game.inHand;
+        const classes = [
+          "cell",
+          targets.has(cell) && "is-target",
+          piece && piece.id === selectedId && "is-selected",
+          landed && "is-last",
+          revealed && "is-revealed",
+          winning.has(cell) && "is-winning",
+        ].filter(Boolean).join(" ");
+        return (
+          <button key={cell} className={classes} onClick={() => onCell(cell)} data-cell={cell}
+            aria-label={`Ligne ${Math.floor(cell / 3) + 1}, colonne ${(cell % 3) + 1} : ${piece ? pieceLabel(piece) : "vide"}${targets.has(cell) ? ", jouable" : ""}`}>
+            {shown.swallowed?.cell === cell && (
+              <span key={`s${revision}`} className="swallowed"><Doll {...shown.swallowed.piece} /></span>
+            )}
+            {piece && (
+              <span key={revealed ? `${piece.id}-${revision}` : piece.id} className="standing" data-piece={piece.id}>
+                <Doll owner={piece.owner} size={piece.size} />
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

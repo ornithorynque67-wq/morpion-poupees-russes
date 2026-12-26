@@ -1,0 +1,15 @@
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    projects: [
+      { test: { name: "regles", include: ["tests/engine.test.ts"] } },
+      {
+        // Le serveur est testé dans le vrai moteur d'exécution de Cloudflare.
+        plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" } })],
+        test: { name: "serveur", include: ["tests/server/*.test.ts"] },
+      },
+    ],
+  },
+});
