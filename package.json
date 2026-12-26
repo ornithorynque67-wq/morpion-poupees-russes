@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite build && wrangler dev",
+    "dev": "wrangler dev",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "test": "vitest run",
-    "e2e": "vite build && node tests/e2e.mjs",
-    "deploy": "npm run typecheck && npm test && vite build && wrangler deploy"
+    "e2e": "node tests/e2e.mjs",
+    "deploy": "npm run typecheck && npm test && wrangler deploy"
   },
   "dependencies": {
     "@fontsource-variable/golos-text": "^6.0.0",

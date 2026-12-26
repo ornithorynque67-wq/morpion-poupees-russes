@@ -3,6 +3,8 @@
   "name": "morpion-poupees-russes",
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-08-01",
+  // Construit l'interface avant chaque lancement ou mise en ligne.
+  "build": { "command": "npm run build" },
   "assets": {
     "directory": "dist",
     "not_found_handling": "single-page-application",

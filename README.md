@@ -45,6 +45,11 @@ retient la place de chaque joueur.
 
 ## Mise en ligne
 
+Le plus simple : dans Cloudflare, Workers & Pages, importez ce dépôt GitHub sans changer les réglages.
+Chaque modification envoyée sur `main` est ensuite publiée automatiquement.
+
+Depuis un terminal :
+
 ```bash
 npx wrangler login
 npm run deploy
