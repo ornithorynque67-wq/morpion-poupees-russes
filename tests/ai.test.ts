@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chooseMove, legalMoves, type Level } from "../src/ai/search.ts";
+import { deepSearch, WIN } from "../src/ai/deep.ts";
 import { applyMove, createGame, positionKey } from "../src/engine/rules.ts";
 import type { GameState, Move, Piece, Seat, Size } from "../src/engine/types.ts";
 
@@ -89,6 +90,67 @@ describe("ordinateur", () => {
       return points / games;
     };
     expect(duel("medium", "easy", 40)).toBeGreaterThan(0.75);
-    expect(duel("hard", "medium", 16)).toBeGreaterThanOrEqual(0.5);
+  }, 60_000);
+
+  /** Issue démontrée en `depth` coups, calculée avec le moteur de règles officiel. */
+  function reference(state: GameState, depth: number): number {
+    if (state.result) return state.result.kind === "draw" ? 0 : state.result.winner === state.turn ? 1 : -1;
+    if (depth === 0) return 0;
+    let best = -1;
+    for (const move of legalMoves(state)) {
+      const after = next(state, move);
+      // Après une fin de partie, le trait ne change pas.
+      const value = after.result ? reference(after, 0) : -reference(after, depth - 1);
+      if (value > best) best = value;
+      if (best === 1) break;
+    }
+    return best;
+  }
+
+  it("difficile : la recherche rapide s'accorde avec les règles officielles", () => {
+    const random = seeded(99);
+    const seen = { "-1": 0, "0": 0, "1": 0 };
+    for (let g = 0; g < 150; g++) {
+      let game = createGame((g % 2) as Seat);
+      const length = 3 + Math.floor(random() * 14);
+      for (let ply = 0; ply < length && !game.result; ply++) {
+        const safe = legalMoves(game).map((m) => next(game, m)).filter((s) => !s.result);
+        if (safe.length === 0) break;
+        game = safe[Math.floor(random() * safe.length)];
+      }
+      // Une feuille de la recherche rapide voit déjà les gains en un coup : 1 + 1 = 2.
+      const { score, move } = deepSearch(game, Infinity, 1);
+      const proven = Math.abs(score) > WIN / 2 ? Math.sign(score) : 0;
+      const expected = reference(game, 2);
+      expect(proven).toBe(expected);
+      expect(applyMove(game, game.turn, move).ok).toBe(true);
+      seen[String(expected) as keyof typeof seen]++;
+    }
+    expect(Math.min(...Object.values(seen))).toBeGreaterThan(5);
+  }, 60_000);
+
+  it("difficile : gagne toujours quand il commence", () => {
+    for (let g = 0; g < 12; g++) {
+      const random = seeded(g + 1);
+      let game = createGame(0);
+      for (let ply = 0; ply < 40 && !game.result; ply++) {
+        game = next(game, chooseMove(game, game.turn === 0 ? "hard" : "medium", { budgetMs: 3000, random }));
+      }
+      expect(game.result).toMatchObject({ winner: 0 });
+    }
+  }, 60_000);
+
+  it("difficile : ne laisse passer aucune erreur quand il joue en second", () => {
+    let wins = 0;
+    for (let g = 0; g < 12; g++) {
+      const random = seeded(g + 1);
+      let game = createGame(0);
+      for (let ply = 0; ply < 60 && !game.result; ply++) {
+        game = next(game, chooseMove(game, game.turn === 1 ? "hard" : "medium", { budgetMs: 1000, random }));
+      }
+      if (game.result?.kind === "win" && game.result.winner === 1) wins++;
+    }
+    console.log(`difficile en second contre moyen : ${wins}/12`);
+    expect(wins).toBeGreaterThanOrEqual(8);
   }, 60_000);
 });

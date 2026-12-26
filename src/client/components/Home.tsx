@@ -50,7 +50,7 @@ export function Home({ onOpen, onSolo, badLink }: HomeProps) {
 const LEVEL_HINTS: Record<Level, string> = {
   easy: "Il joue souvent au hasard",
   medium: "Il bloque vos menaces",
-  hard: "Il calcule plusieurs coups à l'avance",
+  hard: "Quasi imbattable",
 };
 
 function LevelChoice({ onSolo, onBack }: { onSolo: () => void; onBack: () => void }) {

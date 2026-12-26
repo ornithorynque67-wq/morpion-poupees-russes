@@ -1,5 +1,6 @@
 import { applyMove, canLandOn, CELL_COUNT, LINES, topOf } from "../engine/rules.ts";
 import type { GameState, Move, Seat } from "../engine/types.ts";
+import { deepSearch, WIN } from "./deep.ts";
 
 export type Level = "easy" | "medium" | "hard";
 
@@ -8,10 +9,6 @@ export interface SearchOptions {
   readonly budgetMs?: number;
   readonly random?: () => number;
 }
-
-const WIN = 100_000;
-const MAX_DEPTH = 12;
-class OutOfTime extends Error {}
 
 /** Coups légaux du joueur au trait, sans les doublons dus aux pions identiques. */
 export function legalMoves(state: GameState): Move[] {
@@ -76,39 +73,10 @@ function options(state: GameState, ply: number): Option[] {
     .sort((a, b) => b.score - a.score);
 }
 
-function search(state: GameState, depth: number, ply: number, alpha: number, beta: number, deadline: number): number {
-  const ending = scoreEnding(state, state.turn, ply);
-  if (ending !== null) return ending;
-  if (depth === 0) return evaluate(state, state.turn);
-  if (performance.now() > deadline) throw new OutOfTime();
-
-  const ranked = options(state, ply);
-  // Au dernier niveau, ou si un coup gagne tout de suite, la réponse est déjà connue.
-  if (depth === 1 || ranked[0].score > WIN / 2) return ranked[0].score;
-
-  let best = -Infinity;
-  for (const option of ranked) {
-    const value = option.state.result
-      ? option.score
-      : -search(option.state, depth - 1, ply + 1, -beta, -alpha, deadline);
-    if (value > best) best = value;
-    if (best > alpha) alpha = best;
-    if (alpha >= beta) break;
-  }
-  return best;
-}
-
-/** Note exactement chaque coup à la profondeur demandée. */
-function rate(all: Option[], depth: number, deadline: number, exact: boolean): Option[] {
-  let alpha = -Infinity;
+/** Note chaque coup d'après la meilleure réponse de l'adversaire. */
+function rateReplies(all: Option[]): Option[] {
   return all
-    .map((option) => {
-      const score = option.state.result
-        ? option.score
-        : -search(option.state, depth - 1, 1, -Infinity, exact ? Infinity : -alpha, deadline);
-      alpha = Math.max(alpha, score);
-      return { ...option, score };
-    })
+    .map((option) => ({ ...option, score: option.state.result ? option.score : -options(option.state, 1)[0].score }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -118,7 +86,7 @@ function rate(all: Option[], depth: number, deadline: number, exact: boolean): O
  *
  * - easy : gagne s'il le peut et ne se piège pas lui-même, sinon joue au hasard ;
  * - medium : pare aussi les menaces immédiates ;
- * - hard : calcule le plus loin possible dans le temps imparti.
+ * - hard : calcule jusqu'à démontrer l'issue, ou jusqu'au temps imparti.
  */
 export function chooseMove(
   state: GameState, level: Level, { budgetMs = 2500, random = Math.random }: SearchOptions = {},
@@ -134,7 +102,7 @@ export function chooseMove(
   }
 
   if (level === "medium") {
-    ranked = rate(ranked, 2, Infinity, true);
+    ranked = rateReplies(ranked);
     const best = ranked[0].score;
     return pick(ranked.filter((o) => o.score >= best - (Math.abs(best) > WIN / 2 ? 0 : 25)));
   }
@@ -144,14 +112,5 @@ export function chooseMove(
     return pick(ranked.filter((o) => o.move.to % 2 === 0 && o.move.pieceId.includes("-3")));
   }
 
-  const deadline = performance.now() + budgetMs;
-  try {
-    for (let depth = 2; depth <= MAX_DEPTH; depth++) {
-      ranked = rate(ranked, depth, deadline, false);
-      if (Math.abs(ranked[0].score) > WIN / 2) break;
-    }
-  } catch (error) {
-    if (!(error instanceof OutOfTime)) throw error;
-  }
-  return ranked[0].move;
+  return deepSearch(state, budgetMs).move;
 }
