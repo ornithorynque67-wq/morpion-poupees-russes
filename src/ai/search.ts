@@ -1,4 +1,5 @@
-import { applyMove, canLandOn, CELL_COUNT, LINES, topOf } from "../engine/rules.ts";
+import { applyMove, canLandOn, topOf } from "../engine/rules.ts";
+import { rulesOf, variantOf } from "../engine/variants.ts";
 import type { GameState, Move, Seat } from "../engine/types.ts";
 import { deepSearch, WIN } from "./deep.ts";
 
@@ -17,13 +18,13 @@ export function legalMoves(state: GameState): Move[] {
   const reserve = state.reserves[state.turn];
   const moves: Move[] = [];
   for (const piece of reserve.filter((p, i) => reserve.findIndex((q) => q.size === p.size) === i)) {
-    for (let to = 0; to < CELL_COUNT; to++) {
+    for (let to = 0; to < tops.length; to++) {
       if (canLandOn(piece, tops[to])) moves.push({ kind: "place", pieceId: piece.id, to });
     }
   }
   tops.forEach((piece, from) => {
     if (piece?.owner !== state.turn) return;
-    for (let to = 0; to < CELL_COUNT; to++) {
+    for (let to = 0; to < tops.length; to++) {
       if (to !== from && canLandOn(piece, tops[to])) moves.push({ kind: "move", pieceId: piece.id, to });
     }
   });
@@ -33,7 +34,7 @@ export function legalMoves(state: GameState): Move[] {
 /** Estimation d'une position en cours, du point de vue de `seat`. */
 function evaluate(state: GameState, seat: Seat): number {
   let score = 0;
-  for (const line of LINES) {
+  for (const line of rulesOf(state.board).lines) {
     let mine = 0;
     let theirs = 0;
     for (const cell of line) {
@@ -107,9 +108,11 @@ export function chooseMove(
     return pick(ranked.filter((o) => o.score >= best - (Math.abs(best) > WIN / 2 ? 0 : 25)));
   }
 
-  // Ouverture variée mais solide : un grand pion au centre ou dans un coin.
+  // Ouverture variée mais solide : un des plus grands pions, au centre ou dans un coin (au centre en 4×4).
   if (state.board.every((stack) => stack.length === 0)) {
-    return pick(ranked.filter((o) => o.move.to % 2 === 0 && o.move.pieceId.includes("-3")));
+    const biggest = `-${rulesOf(state.board).sizes.length}`;
+    const good = variantOf(state.board) === "small" ? [0, 2, 4, 6, 8] : [5, 6, 9, 10];
+    return pick(ranked.filter((o) => good.includes(o.move.to) && o.move.pieceId.includes(biggest)));
   }
 
   return deepSearch(state, budgetMs).move;

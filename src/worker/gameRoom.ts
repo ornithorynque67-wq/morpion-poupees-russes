@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { addWin, applyMove, createGame, opponentOf } from "../engine/rules.ts";
 import type { GameState, Result, Seat } from "../engine/types.ts";
+import type { Variant } from "../engine/variants.ts";
 import { toView } from "../engine/view.ts";
 import {
   CLOSE_EXPIRED, CLOSE_UNAUTHORIZED, PING, PONG, WS_PROTOCOL,
@@ -25,6 +26,7 @@ interface Player {
 
 interface Room {
   readonly code: string;
+  readonly variant: Variant;
   readonly players: readonly [Player, Player | null];
   readonly game: GameState | null;
   readonly starter: Seat;
@@ -45,10 +47,11 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Renvoie false si ce code est déjà utilisé par une autre partie. */
-  create(code: string, token: string, name: string): boolean {
+  create(code: string, token: string, name: string, variant: Variant): boolean {
     if (this.load()) return false;
     this.save({
       code,
+      variant,
       players: [{ token, name }, null],
       game: null,
       starter: crypto.getRandomValues(new Uint8Array(1))[0] % 2 === 0 ? 0 : 1,
@@ -64,7 +67,7 @@ export class GameRoom extends DurableObject<Env> {
     const room = this.load();
     if (!room) return { status: "missing" };
     if (seatOf(room, token) !== null) return { status: "seated" };
-    return room.players[1] ? { status: "full" } : { status: "open", hostName: room.players[0].name };
+    return room.players[1] ? { status: "full" } : { status: "open", hostName: room.players[0].name, variant: room.variant };
   }
 
   /** Sans effet si ce jeton a déjà une place : la requête peut être répétée. */
@@ -76,7 +79,7 @@ export class GameRoom extends DurableObject<Env> {
     this.commit({
       ...room,
       players: [room.players[0], { token, name }],
-      game: createGame(room.starter),
+      game: createGame(room.starter, room.variant),
       revision: room.revision + 1,
     });
     return "joined";
@@ -190,7 +193,7 @@ export class GameRoom extends DurableObject<Env> {
     const starter = opponentOf(room.starter);
     this.commit({
       ...room, starter,
-      game: createGame(starter),
+      game: createGame(starter, room.variant),
       revision: room.revision + 1,
       rematch: [false, false],
     });
@@ -228,8 +231,8 @@ export class GameRoom extends DurableObject<Env> {
 
   private load(): Room | null {
     const room = this.ctx.storage.kv.get<Room>("room");
-    // Les parties créées avant l'ajout du score n'en ont pas.
-    return room ? { ...room, score: room.score ?? [0, 0] } : null;
+    // Les parties créées par une version précédente n'ont ni score ni choix de plateau.
+    return room ? { ...room, score: room.score ?? [0, 0], variant: room.variant ?? "small" } : null;
   }
 
   private save(room: Room): void {

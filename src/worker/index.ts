@@ -1,5 +1,5 @@
 import {
-  CODE_ALPHABET, CODE_LENGTH, cleanGroupName, cleanName, isValidCode, normalizeCode, TOKEN_PATTERN,
+  CODE_ALPHABET, CODE_LENGTH, cleanGroupName, cleanName, cleanVariant, isValidCode, normalizeCode, TOKEN_PATTERN,
 } from "../shared/protocol.ts";
 
 export { FriendGroup } from "./friendGroup.ts";
@@ -29,9 +29,11 @@ export default {
 
 async function createGame(request: Request, env: Env): Promise<Response> {
   const token = readToken(request);
-  const name = cleanName((await readBody(request)).name);
+  const body = await readBody(request);
+  const name = cleanName(body.name);
+  const variant = cleanVariant(body.variant);
   if (!token || !name) return json({ error: "BAD_REQUEST" }, 400);
-  return withNewCode((code) => env.GAME_ROOM.getByName(code).create(code, token, name));
+  return withNewCode((code) => env.GAME_ROOM.getByName(code).create(code, token, name, variant));
 }
 
 async function createGroup(request: Request, env: Env): Promise<Response> {
@@ -120,7 +122,7 @@ function readToken(request: Request): string | null {
   return TOKEN_PATTERN.test(token) ? token : null;
 }
 
-async function readBody(request: Request): Promise<{ name?: unknown; group?: unknown }> {
+async function readBody(request: Request): Promise<{ name?: unknown; group?: unknown; variant?: unknown }> {
   const body = await request.json().catch(() => null);
   return typeof body === "object" && body !== null ? body : {};
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { applyMove, canLandOn, createGame, LINES, topOf } from "../src/engine/rules.ts";
+import { applyMove, canLandOn, createGame, topOf } from "../src/engine/rules.ts";
+import { RULES } from "../src/engine/variants.ts";
 import type { GameState, Move, MoveError, Piece, Seat, Size } from "../src/engine/types.ts";
 import { toView } from "../src/engine/view.ts";
+
+const LINES = RULES.small.lines;
 
 const piece = (id: string): Piece => ({
   id, owner: Number(id[0]) as Seat, size: Number(id[2]) as Size,
@@ -297,4 +300,42 @@ describe("parties aléatoires", () => {
     expect(endings.alignment).toBeGreaterThan(0);
     expect(endings.reveal).toBeGreaterThan(0);
   }, 60_000);
+});
+
+describe("plateau 4×4", () => {
+  const start = () => createGame(0, "large");
+  const run = (moves: [Seat, Move][]) => moves.reduce((game, [seat, m]) => {
+    expect(game.result).toBeNull();
+    return play(game, seat, m);
+  }, start());
+
+  it("donne à chacun 12 pions : quatre tailles en trois exemplaires", () => {
+    const { board, reserves } = start();
+    expect(board).toHaveLength(16);
+    for (const reserve of reserves) expect(reserve.map((p) => p.size)).toEqual([1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4]);
+    expect(RULES.large.lines).toHaveLength(10);
+  });
+
+  it("demande quatre pions alignés, pas trois", () => {
+    const game = run([
+      [0, place("0-4a", 3)], [1, place("1-1a", 0)], [0, place("0-4b", 6)], [1, place("1-1b", 1)],
+      [0, place("0-4c", 9)], [1, place("1-1c", 2)], [0, place("0-3a", 12)],
+    ]);
+    expect(game.result).toMatchObject({ winner: 0, reason: "alignment", lines: [[3, 6, 9, 12]] });
+  });
+
+  it("un géant recouvre un grand, jamais un autre géant", () => {
+    const game = run([[0, place("0-3a", 5)], [1, place("1-4a", 5)]]);
+    expect(applyMove(game, 0, place("0-4a", 5))).toEqual({ ok: false, error: "TOO_SMALL" });
+    expect(applyMove(game, 0, place("0-4a", 16))).toEqual({ ok: false, error: "INVALID_CELL" });
+  });
+
+  it("dévoiler une ligne de quatre donne la victoire à l'adversaire", () => {
+    const game = run([
+      [0, place("0-1a", 4)], [1, place("1-4a", 4)], [0, place("0-1b", 5)], [1, place("1-1a", 15)],
+      [0, place("0-1c", 6)], [1, place("1-1b", 14)], [0, place("0-2a", 7)], [1, move("1-4a", 5)],
+    ]);
+    expect(game.result).toMatchObject({ winner: 0, reason: "reveal", lines: [[4, 5, 6, 7]] });
+    expect(game.inHand?.id).toBe("1-4a");
+  });
 });

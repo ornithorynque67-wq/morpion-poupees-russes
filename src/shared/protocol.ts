@@ -1,4 +1,5 @@
 import type { GameView } from "../engine/view.ts";
+import { VARIANTS, type Variant } from "../engine/variants.ts";
 import type { Move, MoveError, Seat } from "../engine/types.ts";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -59,7 +60,7 @@ export type ServerMessage =
 /** Réponse à « que puis-je faire de ce code ? ». */
 export type RoomLookup =
   | { readonly status: "seated" }
-  | { readonly status: "open"; readonly hostName: string }
+  | { readonly status: "open"; readonly hostName: string; readonly variant: Variant }
   | { readonly status: "full" }
   | { readonly status: "missing" };
 
@@ -109,5 +110,7 @@ export function isValidCode(code: string): boolean {
 function cleanText(input: unknown, maxLength: number): string {
   return typeof input === "string" ? [...input.replace(/\s+/g, " ").trim()].slice(0, maxLength).join("") : "";
 }
+/** Toute valeur inconnue donne le jeu d'origine. */
+export const cleanVariant = (input: unknown): Variant => VARIANTS.find((v) => v === input) ?? "small";
 export const cleanName = (input: unknown) => cleanText(input, NAME_MAX_LENGTH);
 export const cleanGroupName = (input: unknown) => cleanText(input, GROUP_NAME_MAX_LENGTH);

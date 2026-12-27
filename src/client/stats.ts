@@ -1,4 +1,5 @@
 import type { Level } from "../ai/search.ts";
+import { variantOf } from "../engine/variants.ts";
 import type { RoomView } from "../shared/protocol.ts";
 import { session } from "./session.ts";
 
@@ -45,7 +46,7 @@ export const CHALLENGES: readonly Challenge[] = [
   { title: "Maître des poupées", detail: "Battre l'ordinateur au niveau difficile", goal: 1, progress: (s) => s.tallies.hard.wins },
   { title: "Duel gagné", detail: "Gagner une partie à distance", goal: 1, progress: (s) => s.tallies.online.wins },
   { title: "Merci du cadeau", detail: "Gagner grâce à un dévoilement adverse", goal: 1, progress: (s) => s.gifts },
-  { title: "Économe", detail: "Gagner en ne sortant que trois pions", goal: 1, progress: (s) => s.thrifty },
+  { title: "Économe", detail: "Gagner en 3×3 en ne sortant que trois pions", goal: 1, progress: (s) => s.thrifty },
   { title: "Fin limier", detail: "Résoudre cinq énigmes du jour", goal: 5, progress: (s) => s.puzzles },
   { title: "En feu", detail: "Gagner trois parties d'affilée", goal: 3, progress: (s) => s.bestStreak },
   { title: "Collectionneur", detail: "Gagner vingt parties", goal: 20, progress: totalWins },
@@ -68,7 +69,7 @@ export function countGame(stats: Stats, mode: Mode, gameKey: string, room: RoomV
     streak,
     bestStreak: Math.max(stats.bestStreak, streak),
     gifts: stats.gifts + Number(won && result.kind === "win" && result.reason === "reveal"),
-    thrifty: stats.thrifty + Number(won && game.reserves[room.you].length === 3),
+    thrifty: stats.thrifty + Number(won && variantOf(game.cells) === "small" && game.reserves[room.you].length === 3),
     counted: [...stats.counted, gameKey].slice(-COUNTED_LIMIT),
   };
 }

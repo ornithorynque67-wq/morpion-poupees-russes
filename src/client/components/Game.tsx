@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { canLandOn, opponentOf } from "../../engine/rules.ts";
 import type { Move, Piece, Seat } from "../../engine/types.ts";
+import { rulesOf, variantOf } from "../../engine/variants.ts";
 import type { GameView } from "../../engine/view.ts";
 import type { Reaction, RoomView } from "../../shared/protocol.ts";
 import { COMPUTER_NAME, ERROR_TEXT, ofPlayer } from "../text.ts";
@@ -74,14 +75,14 @@ export function Game(props: GameProps) {
 
   const panel = (seat: Seat) => (
     <PlayerPanel seat={seat} player={room.players[seat]!} isYou={seat === you}
-      active={!game.result && game.turn === seat} reserve={game.reserves[seat]}
+      active={!game.result && game.turn === seat} reserve={game.reserves[seat]} rules={rulesOf(game.cells)}
       inHand={game.inHand?.owner === seat ? game.inHand : null}
       reaction={reaction?.seat === seat ? reaction : null} onReact={seat === you ? onReact : undefined}
       selectedId={selectedId} onPick={seat === you && canAct ? toggle : null} />
   );
 
   return (
-    <main className={`game ${winner === null ? "" : `won-${winner}`}`} ref={root}>
+    <main className={`game ${variantOf(game.cells) === "large" ? "is-large" : ""} ${winner === null ? "" : `won-${winner}`}`} ref={root}>
       {celebrating && <Confetti key={revision} />}
       {banner ?? <Status room={room} game={game} hasSelection={selected !== null} onRematch={onRematch} />}
       {panel(them)}
@@ -100,7 +101,7 @@ function describe(room: RoomView, game: GameView, hasSelection: boolean): [title
   if (result) {
     const won = result.winner === you;
     const detail = result.reason === "alignment"
-      ? "Trois pions alignés."
+      ? `${rulesOf(game.cells).side === 3 ? "Trois" : "Quatre"} pions alignés.`
       : won
         ? `${opponent} a soulevé un pion et dévoilé votre ligne.`
         : `Vous avez soulevé un pion et dévoilé la ligne ${ofPlayer(opponent)}.`;

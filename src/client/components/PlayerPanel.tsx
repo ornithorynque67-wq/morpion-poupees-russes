@@ -1,11 +1,10 @@
 import { useState } from "react";
-import type { Piece, Seat, Size } from "../../engine/types.ts";
+import type { Piece, Seat } from "../../engine/types.ts";
+import type { Rules } from "../../engine/variants.ts";
 import { REACTIONS, type PlayerView, type Reaction } from "../../shared/protocol.ts";
 import { COLOR_NAMES } from "../text.ts";
 import type { SeenReaction } from "../useRoom.ts";
 import { Doll, pieceLabel } from "./Doll.tsx";
-
-const SIZES: Size[] = [1, 2, 3];
 
 interface PlayerPanelProps {
   seat: Seat;
@@ -13,6 +12,7 @@ interface PlayerPanelProps {
   isYou: boolean;
   active: boolean;
   reserve: readonly Piece[];
+  rules: Rules;
   /** Pion soulevé jamais reposé : il revient, incliné, à son emplacement. */
   inHand: Piece | null;
   reaction: SeenReaction | null;
@@ -22,7 +22,15 @@ interface PlayerPanelProps {
 }
 
 export function PlayerPanel(props: PlayerPanelProps) {
-  const { seat, player, isYou, active, reserve, inHand, selectedId, onPick, reaction, onReact } = props;
+  const { seat, player, isYou, active, reserve, rules, inHand, selectedId, onPick, reaction, onReact } = props;
+  // Douze pions côte à côte seraient trop petits pour le doigt : le 4×4 les empile par taille.
+  const stacked = rules.copies.length > 2;
+  const slots = rules.sizes.flatMap((size) => stacked
+    ? [{ key: `${seat}-${size}`, size, pieces: reserve.filter((p) => p.size === size) }]
+    : rules.copies.map((copy) => {
+      const key = `${seat}-${size}${copy}`;
+      return { key, size, pieces: reserve.filter((p) => p.id === key) };
+    }));
   const [choosing, setChoosing] = useState(false);
   return (
     <section className={`panel panel-${seat} ${isYou ? "panel-you" : "panel-them"} ${active ? "is-active" : ""}`}
@@ -46,20 +54,22 @@ export function PlayerPanel(props: PlayerPanelProps) {
       )}
       {reaction && <span key={reaction.id} className="bubble" role="status">{reaction.reaction}</span>}
       <div className="reserve">
-        {SIZES.flatMap((size) => ["a", "b"].map((copy) => {
-          const id = `${seat}-${size}${copy}`;
-          const held = inHand?.id === id;
-          const piece = held ? inHand : reserve.find((p) => p.id === id);
+        {slots.map(({ key, size, pieces }) => {
+          const held = inHand !== null && inHand.size === size && (stacked || key === inHand.id);
+          const piece = held ? inHand : pieces[0];
+          const selected = piece !== undefined && selectedId === piece.id;
+          const count = stacked && !held && pieces.length > 0 ? pieces.length : null;
           return (
-            <button key={id} className={`slot slot-${size} ${piece && selectedId === id ? "is-selected" : ""} ${held ? "is-held" : ""}`}
+            <button key={key} className={`slot slot-${size} ${selected ? "is-selected" : ""} ${held ? "is-held" : ""}`}
               data-piece={piece?.id} disabled={!piece || held || !onPick}
-              aria-pressed={piece && onPick ? selectedId === id : undefined}
-              aria-label={piece ? `Réserve : ${pieceLabel(piece)}` : "Emplacement vide"}
+              aria-pressed={piece && onPick ? selected : undefined}
+              aria-label={piece ? `Réserve : ${pieceLabel(piece)}${count ? `, reste ${count}` : ""}` : "Emplacement vide"}
               onClick={() => piece && onPick?.(piece)}>
               {piece && <Doll owner={piece.owner} size={piece.size} />}
+              {count && <span className="slot-count">×{count}</span>}
             </button>
           );
-        }))}
+        })}
       </div>
     </section>
   );

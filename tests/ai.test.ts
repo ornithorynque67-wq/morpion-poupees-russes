@@ -107,12 +107,12 @@ describe("ordinateur", () => {
     return best;
   }
 
-  it("difficile : la recherche rapide s'accorde avec les règles officielles", () => {
+  it.each([["small", 150], ["large", 300]] as const)("difficile, %s : la recherche rapide s'accorde avec les règles officielles", (variant, games) => {
     const random = seeded(99);
     const seen = { "-1": 0, "0": 0, "1": 0 };
-    for (let g = 0; g < 150; g++) {
-      let game = createGame((g % 2) as Seat);
-      const length = 3 + Math.floor(random() * 14);
+    for (let g = 0; g < games; g++) {
+      let game = createGame((g % 2) as Seat, variant);
+      const length = variant === "small" ? 3 + Math.floor(random() * 14) : 14 + Math.floor(random() * 30);
       for (let ply = 0; ply < length && !game.result; ply++) {
         const safe = legalMoves(game).map((m) => next(game, m)).filter((s) => !s.result);
         if (safe.length === 0) break;

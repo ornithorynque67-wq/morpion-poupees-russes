@@ -132,6 +132,14 @@ try {
   await playAnywhere();
   assert.equal(await notes(), 0);
   step("les coups font du son, sauf en mode muet, qui reste mémorisé");
+  await solo.goto(base);
+  await solo.getByRole("button", { name: "Jouer contre l'ordinateur" }).click();
+  await solo.getByText("4×4", { exact: true }).click();
+  await shot(solo, "8b-niveaux");
+  await solo.getByRole("button", { name: /^Difficile/ }).click();
+  await playAnywhere();
+  await solo.getByText("À vous de jouer").waitFor();
+  step("4×4 contre l'ordinateur : il répond");
   await solo.context().close();
   step("contre l'ordinateur : il répond, et la partie survit au rechargement");
 
@@ -169,6 +177,51 @@ try {
   if (SHOTS) await pupil.screenshot({ path: join(SHOTS, "15-stats.png"), fullPage: true });
   await pupil.context().close();
   step("tutoriel complet, défi enregistré dans les statistiques");
+
+  const cleo = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const dan = await device({ viewport: { width: 1280, height: 800 } });
+  await cleo.goto(base);
+  await cleo.getByRole("button", { name: "Créer une partie" }).click();
+  await cleo.getByLabel("Votre pseudo").fill("Cléo");
+  await cleo.getByText("4×4", { exact: true }).click();
+  await shot(cleo, "19-choix-plateau");
+  await cleo.getByRole("button", { name: "Créer la partie" }).click();
+  await dan.goto(`${base}/p/${await cleo.locator(".big-code").innerText()}`);
+  await dan.getByText("Plateau 4×4").waitFor();
+  await dan.getByLabel("Votre pseudo").fill("Dan");
+  await dan.getByRole("button", { name: "Rejoindre la partie" }).click();
+  for (const page of [cleo, dan]) {
+    await page.locator('[data-cell="15"]').waitFor();
+    profiles.push(await page.evaluate(() => localStorage.getItem("morpion:profil")));
+  }
+  await Promise.race([cleo, dan].map((p) => p.getByText("À vous de jouer").waitFor()));
+  const [lead, reply] = (await cleo.getByText("À vous de jouer").count()) ? [cleo, dan] : [dan, cleo];
+  const putLarge = async (page, size, to) => {
+    await page.getByText("À vous de jouer").waitFor();
+    await page.locator(`.panel-you .slot-${size}`).click();
+    await cell(page, to).click();
+  };
+  for (const [size, to, answerSize, answer] of [[4, 0, 1, 12], [4, 5, 2, 13], [3, 10, 3, 11]]) {
+    await putLarge(lead, size, to);
+    await putLarge(reply, answerSize, answer);
+  }
+  await lead.getByText("À vous de jouer").waitFor();
+  for (const [page, sizes] of [[cleo, [[320, 568], [375, 667], [844, 390], [390, 844]]], [dan, [[768, 1024], [1280, 800]]]]) {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await settle(page);
+      await shot(page, `20-grand-${width}x${height}`);
+      const excess = await page.evaluate(() => [
+        document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
+      assert.ok(Math.max(...excess) <= 0, `4×4 hors écran en ${width}x${height} : ${excess}`);
+    }
+  }
+  await putLarge(lead, 4, 15);
+  await lead.getByText("Quatre pions alignés.").waitFor();
+  await reply.getByText("a gagné").waitFor();
+  await cleo.context().close();
+  await dan.context().close();
+  step("partie en 4×4 : quatre tailles, quatre pions à aligner, tient sur tous les écrans");
 
   const thinker = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await thinker.goto(base);

@@ -76,7 +76,7 @@ describe("salon", () => {
     expect(created.status).toBe(201);
     const { code } = (await created.json()) as { code: string };
     expect(code).toMatch(/^[A-HJKMNP-Z2-9]{6}$/);
-    expect(await lookup(code)).toEqual({ status: "open", hostName: "Anna" });
+    expect(await lookup(code)).toEqual({ status: "open", hostName: "Anna", variant: "small" });
     expect(await lookup(code, host)).toEqual({ status: "seated" });
 
     const guest = newToken();
@@ -186,6 +186,45 @@ describe("réactions", () => {
     const { starter, other } = await startGame();
     expect(await other.refused('{"type":"reaction","reaction":"insulte"}')).toBe("BAD_MESSAGE");
     expect(received(starter)).toEqual([]);
+  });
+});
+
+describe("plateau 4×4", () => {
+  const create = async (variant: unknown) => {
+    const tokens = [newToken(), newToken()];
+    const response = await SELF.fetch(`${BASE}/api/games`, {
+      method: "POST", headers: { Authorization: `Bearer ${tokens[0]}` }, body: JSON.stringify({ name: "Anna", variant }),
+    });
+    const { code } = await response.json<{ code: string }>();
+    return { code, tokens };
+  };
+
+  it("annonce le plateau à l'invité, l'impose aux deux et le garde à la revanche", async () => {
+    const { code, tokens } = await create("large");
+    expect(await lookup(code)).toMatchObject({ status: "open", variant: "large" });
+    await post(`/api/games/${code}/join`, tokens[1], "Boris");
+    const clients = [await Client.open(code, tokens[0]), await Client.open(code, tokens[1])];
+    await Promise.all(clients.map((c) => c.until((x) => x.messages.length)));
+    const s = clients[0].room.game!.turn;
+    const o = s === 0 ? 1 : 0;
+    const turns: [number, Move][] = [
+      [s, place(`${s}-4a`, 0)], [o, place(`${o}-1a`, 12)], [s, place(`${s}-4b`, 5)], [o, place(`${o}-1b`, 13)],
+      [s, place(`${s}-4c`, 10)], [o, place(`${o}-1c`, 14)], [s, place(`${s}-3a`, 15)],
+    ];
+    for (const [seat, m] of turns) {
+      await clients[seat].play(m);
+      const { revision } = clients[seat].room;
+      await Promise.all(clients.map((c) => c.until((x) => x.room.revision === revision)));
+    }
+    expect(clients[o].room.game!.result).toMatchObject({ winner: s, lines: [[0, 5, 10, 15]] });
+    clients.forEach((c) => c.send({ type: "rematch" }));
+    await clients[0].until((c) => c.room.game!.result === null);
+    expect(clients[0].room.game!.cells).toHaveLength(16);
+    expect(clients[0].room.game!.turn).toBe(o);
+  });
+
+  it("revient au 3×3 si le plateau demandé n'existe pas", async () => {
+    for (const odd of [undefined, "enorme", 5]) expect(await lookup((await create(odd)).code)).toMatchObject({ variant: "small" });
   });
 });
 

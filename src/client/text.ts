@@ -1,8 +1,10 @@
 import type { Level } from "../ai/search.ts";
 import type { Size } from "../engine/types.ts";
+import type { Variant } from "../engine/variants.ts";
 import type { RoomView, ServerErrorCode } from "../shared/protocol.ts";
 
-export const SIZE_NAMES: Record<Size, string> = { 1: "petit", 2: "moyen", 3: "grand" };
+export const SIZE_NAMES: Record<Size, string> = { 1: "petit", 2: "moyen", 3: "grand", 4: "géant" };
+export const VARIANT_NAMES: Record<Variant, string> = { small: "3×3", large: "4×4" };
 export const COLOR_NAMES = ["rouge", "or"] as const;
 export const LEVEL_NAMES: Record<Level, string> = { easy: "Facile", medium: "Moyen", hard: "Difficile" };
 export const COMPUTER_NAME = "L'ordinateur";

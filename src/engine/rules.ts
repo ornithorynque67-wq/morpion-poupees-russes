@@ -1,15 +1,9 @@
 import type {
-  GameState, Line, Move, MoveError, MoveOutcome, Piece, Result, Seat, Size, Stack,
+  GameState, Line, Move, MoveError, MoveOutcome, Piece, Result, Seat, Stack,
 } from "./types.ts";
+import { RULES, rulesOf, type Rules, type Variant } from "./variants.ts";
 
-export const CELL_COUNT = 9;
 export const REPETITIONS_FOR_DRAW = 3;
-
-export const LINES: readonly Line[] = [
-  [0, 1, 2], [3, 4, 5], [6, 7, 8],
-  [0, 3, 6], [1, 4, 7], [2, 5, 8],
-  [0, 4, 8], [2, 4, 6],
-];
 
 export const opponentOf = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 
@@ -25,9 +19,9 @@ export const addWin = (score: readonly [number, number], result: Result | null):
 export const canLandOn = (piece: Piece, visible: Piece | null): boolean =>
   visible === null || piece.size > visible.size;
 
-/** Lignes de trois pions visibles appartenant à `seat`. */
+/** Lignes complètes de pions visibles appartenant à `seat`. */
 export function completedLines(board: readonly Stack[], seat: Seat): Line[] {
-  return LINES.filter((line) => line.every((cell) => topOf(board[cell])?.owner === seat));
+  return rulesOf(board).lines.filter((line) => line.every((cell) => topOf(board[cell])?.owner === seat));
 }
 
 /** Identifie une position complète : piles entières, pions cachés compris, et trait. */
@@ -36,16 +30,16 @@ export function positionKey(board: readonly Stack[], turn: Seat): string {
   return `${turn}|${cells.join("/")}`;
 }
 
-function createReserve(owner: Seat): Piece[] {
-  const sizes: Size[] = [1, 2, 3];
-  return sizes.flatMap((size) => ["a", "b"].map((copy) => ({ id: `${owner}-${size}${copy}`, owner, size })));
+function createReserve(owner: Seat, { sizes, copies }: Rules): Piece[] {
+  return sizes.flatMap((size) => copies.map((copy) => ({ id: `${owner}-${size}${copy}`, owner, size })));
 }
 
-export function createGame(starter: Seat): GameState {
-  const board: Stack[] = Array.from({ length: CELL_COUNT }, () => []);
+export function createGame(starter: Seat, variant: Variant = "small"): GameState {
+  const rules = RULES[variant];
+  const board: Stack[] = Array.from({ length: rules.side ** 2 }, () => []);
   return {
     board,
-    reserves: [createReserve(0), createReserve(1)],
+    reserves: [createReserve(0, rules), createReserve(1, rules)],
     turn: starter,
     inHand: null,
     positions: { [positionKey(board, starter)]: 1 },
@@ -60,7 +54,7 @@ function checkMove(
 ): { piece: Piece; from: number | null } | { error: MoveError } {
   if (state.result) return { error: "GAME_OVER" };
   if (state.turn !== seat) return { error: "NOT_YOUR_TURN" };
-  if (!Number.isInteger(move.to) || move.to < 0 || move.to >= CELL_COUNT) return { error: "INVALID_CELL" };
+  if (!Number.isInteger(move.to) || move.to < 0 || move.to >= state.board.length) return { error: "INVALID_CELL" };
 
   const inReserve = state.reserves.flat().find((p) => p.id === move.pieceId);
   const from = state.board.findIndex((stack) => stack.some((p) => p.id === move.pieceId));

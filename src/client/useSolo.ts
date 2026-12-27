@@ -5,6 +5,7 @@ import type { ThinkRequest } from "../ai/worker.ts";
 import ThinkWorker from "../ai/worker.ts?worker&inline";
 import { addWin, applyMove, createGame, opponentOf } from "../engine/rules.ts";
 import type { GameState, Move, MoveError, Seat } from "../engine/types.ts";
+import { variantOf, type Variant } from "../engine/variants.ts";
 import { toView } from "../engine/view.ts";
 import type { RoomView } from "../shared/protocol.ts";
 import { newToken, session } from "./session.ts";
@@ -24,9 +25,9 @@ const COMPUTER: Seat = 1;
 /** Laisse au joueur le temps de voir son propre pion se poser. */
 const MIN_THINKING_MS = 900;
 
-export function newSoloGame(level: Level): SoloGame {
+export function newSoloGame(level: Level, variant: Variant = "small"): SoloGame {
   const starter: Seat = Math.random() < 0.5 ? HUMAN : COMPUTER;
-  return { id: newToken(), level, starter, game: createGame(starter), revision: 0, score: [0, 0] };
+  return { id: newToken(), level, starter, game: createGame(starter, variant), revision: 0, score: [0, 0] };
 }
 
 const advance = (solo: SoloGame, game: GameState): SoloGame =>
@@ -65,8 +66,8 @@ export function useSolo(onError: (error: MoveError) => void) {
 
   const rematch = useCallback(() => {
     const starter = opponentOf(solo.starter);
-    setSolo({ ...solo, starter, game: createGame(starter), revision: revision + 1 });
-  }, [solo, revision]);
+    setSolo({ ...solo, starter, game: createGame(starter, variantOf(game.board)), revision: revision + 1 });
+  }, [solo, game, revision]);
 
   const room: RoomView = {
     code: "",

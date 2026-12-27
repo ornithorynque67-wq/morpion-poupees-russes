@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
 import type { Level } from "../../ai/search.ts";
+import { variantOf, type Variant } from "../../engine/variants.ts";
 import { dayNumber, puzzleOfDay } from "../../puzzle/puzzle.ts";
 import { CODE_LENGTH, isValidCode, normalizeCode } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { useInstall } from "../install.ts";
 import { newToken, session } from "../session.ts";
-import { LEVEL_NAMES } from "../text.ts";
+import { LEVEL_NAMES, VARIANT_NAMES } from "../text.ts";
 import { newSoloGame } from "../useSolo.ts";
+import { VariantField } from "./VariantField.tsx";
 import { Doll } from "./Doll.tsx";
 import { NameField } from "./NameField.tsx";
 import { RulesButton } from "./Rules.tsx";
@@ -30,7 +32,7 @@ export function Home({ onOpen, onGo, badLink }: HomeProps) {
         <Doll owner={0} size={3} /><Doll owner={1} size={2} /><Doll owner={0} size={1} />
       </div>
       <h1>Morpion à poupées russes</h1>
-      <p className="lead">Alignez trois pions. Les grands avalent les petits, et ce qui est caché peut resurgir.</p>
+      <p className="lead">Alignez vos pions. Les grands avalent les petits, et ce qui est caché peut resurgir.</p>
       {badLink && <p className="notice" role="alert">Ce lien d'invitation est incomplet. Demandez-en un nouveau ou saisissez le code.</p>}
 
       {mode === "menu" && (
@@ -66,20 +68,22 @@ const LEVEL_HINTS: Record<Level, string> = {
 
 function LevelChoice({ onSolo, onBack }: { onSolo: () => void; onBack: () => void }) {
   const saved = session.solo();
+  const [variant, setVariant] = useState<Variant>(saved ? variantOf(saved.game.board) : "small");
   const start = (level: Level) => {
-    session.saveSolo(newSoloGame(level));
+    session.saveSolo(newSoloGame(level, variant));
     onSolo();
   };
   return (
     <div className="stack">
       {saved?.game.lastMove && !saved.game.result && (
         <button className="button primary" onClick={onSolo}>
-          Reprendre la partie en cours<span className="button-hint">Niveau {LEVEL_NAMES[saved.level].toLowerCase()}</span>
+          Reprendre la partie en cours<span className="button-hint">{VARIANT_NAMES[variantOf(saved.game.board)]}, niveau {LEVEL_NAMES[saved.level].toLowerCase()}</span>
         </button>
       )}
+      <VariantField value={variant} onChange={setVariant} />
       {(["easy", "medium", "hard"] as const).map((level) => (
         <button key={level} className="button" onClick={() => start(level)}>
-          {LEVEL_NAMES[level]}<span className="button-hint">{LEVEL_HINTS[level]}</span>
+          {LEVEL_NAMES[level]}<span className="button-hint">{level === "hard" && variant === "large" ? "Il calcule plusieurs coups d'avance" : LEVEL_HINTS[level]}</span>
         </button>
       ))}
       <button className="button quiet" onClick={onBack}>Retour</button>
@@ -91,6 +95,7 @@ interface FormProps { onOpen: (code: string) => void; onBack: () => void }
 
 function CreateForm({ onOpen, onBack }: FormProps) {
   const [name, setName] = useState(session.name());
+  const [variant, setVariant] = useState<Variant>("small");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -100,7 +105,7 @@ function CreateForm({ onOpen, onBack }: FormProps) {
     setFailed(false);
     try {
       const token = newToken();
-      const { code } = await api.create(token, name);
+      const { code } = await api.create(token, name, variant);
       session.saveName(name.trim());
       session.saveToken(code, token);
       onOpen(code);
@@ -113,6 +118,7 @@ function CreateForm({ onOpen, onBack }: FormProps) {
   return (
     <form className="stack" onSubmit={submit}>
       <NameField value={name} onChange={setName} ranked />
+      <VariantField value={variant} onChange={setVariant} />
       {failed && <p className="notice" role="alert">La partie n'a pas pu être créée. Vérifiez votre connexion, puis réessayez.</p>}
       <button className="button primary" disabled={busy || !name.trim()}>{busy ? "Création…" : "Créer la partie"}</button>
       <button type="button" className="button quiet" onClick={onBack}>Retour</button>

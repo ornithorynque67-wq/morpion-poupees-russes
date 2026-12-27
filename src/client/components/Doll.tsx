@@ -3,7 +3,8 @@ import { COLOR_NAMES, SIZE_NAMES } from "../text.ts";
 
 /**
  * Une silhouette par taille, pour ne jamais les confondre : le petit est un
- * bébé tout rond, le moyen une matriochka, le grand une reine couronnée.
+ * bébé tout rond, le moyen une matriochka, le grand une reine
+ * couronnée, le géant (4×4) une tsarine à haute coiffe ronde.
  */
 const SHAPES: Record<Size, { viewBox: string; body: string; flowers: [x: number, y: number, r: number][] }> = {
   1: {
@@ -20,6 +21,11 @@ const SHAPES: Record<Size, { viewBox: string; body: string; flowers: [x: number,
     viewBox: "-9 -21 118 140",
     body: "M50 3C31 3 22 16 22 30c0 8 2 12-2 18C6 57-6 67-6 83c0 22 22 33 56 33s56-11 56-33c0-16-12-26-26-35-4-6-2-10-2-18C78 16 69 3 50 3Z",
     flowers: [[50, 73, 10], [28, 85, 10], [72, 85, 10]],
+  },
+  4: {
+    viewBox: "-15 -40 130 159",
+    body: "M50 3C31 3 22 16 22 30c0 8 2 11-3 16C1 54-12 65-12 83c0 23 25 33 62 33s62-10 62-33c0-18-13-29-31-37-5-5-3-8-3-16C78 16 69 3 50 3Z",
+    flowers: [[50, 74, 13], [23, 83, 10], [77, 83, 10], [3, 80, 6], [97, 80, 6]],
   },
 };
 
@@ -63,6 +69,14 @@ export function Doll({ owner, size }: { owner: Seat; size: Size }) {
           <circle className="doll-jewel" cx="35" cy="-2" r="2.6" /><circle className="doll-jewel" cx="65" cy="-2" r="2.6" />
         </>
       )}
+      {size === 4 && (
+        <>
+          <path className="doll-crown" d="M16 42C-2 22-2-10 20-26 34-37 66-37 80-26 102-10 102 22 84 42Z" />
+          {[[10, 18], [11, -2], [23, -18], [50, -26], [77, -18], [89, -2], [90, 18]].map(([x, y]) => (
+            <circle key={x} className="doll-jewel" cx={x} cy={y} r="4.500" />
+          ))}
+        </>
+      )}
       <path className="doll-body" d={body} />
       {size === 1 && (
         <>
@@ -87,8 +101,16 @@ export function Doll({ owner, size }: { owner: Seat; size: Size }) {
           <path className="doll-knot" d={KNOT} />
         </>
       )}
+      {size === 4 && (
+        <>
+          <path className="doll-apron" d="M50 56C20 56-4 66-4 82c0 14 22 21 54 21s54-7 54-21c0-16-24-26-54-26Z" />
+          <Face x={50} y={31} scale={1} />
+          <path className="doll-hair" d={HAIR} />
+          <path className="doll-knot" d={KNOT} />
+        </>
+      )}
       {flowers.map(([x, y, r]) => <Flower key={x} x={x} y={y} r={r} seat={owner} />)}
-      <path className="doll-shine" d={size === 3 ? "M29 14c-4 5-5 11-4 18M4 70c-3 5-4 10-3 16" : size === 2 ? "M30 14c-4 5-5 11-4 18M18 68c-3 6-4 12-3 19" : "M27 15c-3 4-4 9-4 14M17 60c-2 4-2 9-1 13"} />
+      <path className="doll-shine" d={size >= 3 ? "M29 14c-4 5-5 11-4 18M4 70c-3 5-4 10-3 16" : size === 2 ? "M30 14c-4 5-5 11-4 18M18 68c-3 6-4 12-3 19" : "M27 15c-3 4-4 9-4 14M17 60c-2 4-2 9-1 13"} />
     </svg>
   );
 }

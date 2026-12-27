@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GameView } from "../../engine/view.ts";
 import type { Piece } from "../../engine/types.ts";
+import { rulesOf } from "../../engine/variants.ts";
 import { Doll, pieceLabel } from "./Doll.tsx";
 
 interface BoardProps {
@@ -28,6 +29,7 @@ export function Board({ game, revision, selectedId, targets, under, onCell }: Bo
     setShown({ revision, cells: game.cells, swallowed: findSwallowed(shown.cells, game), fresh: true });
   }
 
+  const { side } = rulesOf(game.cells);
   const winning = new Set(game.result?.kind === "win" ? game.result.lines.flat() : []);
   const move = game.lastMove;
 
@@ -47,7 +49,7 @@ export function Board({ game, revision, selectedId, targets, under, onCell }: Bo
         const hidden = under?.[cell] ?? [];
         return (
           <button key={cell} className={classes} onClick={() => onCell(cell)} data-cell={cell}
-            aria-label={`Ligne ${Math.floor(cell / 3) + 1}, colonne ${(cell % 3) + 1} : ${piece ? pieceLabel(piece) : "vide"}${targets.has(cell) ? ", jouable" : ""}${hidden.length > 0 ? `, cache ${hidden.map(pieceLabel).join(" et ")}` : ""}`}>
+            aria-label={`Ligne ${Math.floor(cell / side) + 1}, colonne ${(cell % side) + 1} : ${piece ? pieceLabel(piece) : "vide"}${targets.has(cell) ? ", jouable" : ""}${hidden.length > 0 ? `, cache ${hidden.map(pieceLabel).join(" et ")}` : ""}`}>
             {hidden.length > 0 && (
               <span className="hidden-stack">{hidden.map((p) => <Doll key={p.id} owner={p.owner} size={p.size} />)}</span>
             )}

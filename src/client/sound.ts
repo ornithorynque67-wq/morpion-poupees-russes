@@ -81,7 +81,7 @@ function perform(play: () => void, vibration: number[]): void {
 
 /** Instant où un pion en vol touche le plateau, en secondes. */
 const LANDING = 0.36;
-const PITCH: Record<Size, number> = { 1: 1.7, 2: 1.2, 3: 0.85 };
+const PITCH: Record<Size, number> = { 1: 1.7, 2: 1.2, 3: 0.85, 4: 0.62 };
 
 function toc(at: number, size: Size): void {
   knock(at, 900 * PITCH[size], 0.06, 0.9);

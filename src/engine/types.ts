@@ -1,8 +1,8 @@
 /** Place d'un joueur dans la partie : 0 (rouge) ou 1 (or). */
 export type Seat = 0 | 1;
 
-/** 1 = petit, 2 = moyen, 3 = grand. */
-export type Size = 1 | 2 | 3;
+/** Du plus petit au plus grand ; la taille 4 n'existe que sur le plateau 4×4. */
+export type Size = 1 | 2 | 3 | 4;
 
 export interface Piece {
   readonly id: string;
@@ -26,7 +26,7 @@ export interface MoveRecord {
   readonly to: number;
 }
 
-export type Line = readonly [number, number, number];
+export type Line = readonly number[];
 
 export type Result =
   | {

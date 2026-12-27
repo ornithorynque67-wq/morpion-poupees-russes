@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["vite/client"]
   },
-  "include": ["src/client", "src/engine", "src/ai", "src/puzzle", "src/shared", "tests/engine.test.ts", "tests/ai.test.ts", "tests/stats.test.ts", "tests/puzzle.test.ts"]
+  "include": ["src/client", "src/engine", "src/ai", "src/puzzle", "src/shared", "tests/engine.test.ts", "tests/ai.test.ts", "tests/ai-large.test.ts", "tests/stats.test.ts", "tests/puzzle.test.ts"]
 }

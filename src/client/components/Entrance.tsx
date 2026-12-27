@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import type { Variant } from "../../engine/variants.ts";
 import type { RoomLookup } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { newToken, session } from "../session.ts";
+import { VARIANT_NAMES } from "../text.ts";
 import { NameField } from "./NameField.tsx";
 import { Room } from "./Room.tsx";
 
@@ -11,13 +13,13 @@ type Step = "loading" | "unreachable" | RoomLookup["status"];
 export function Entrance({ code, onLeave }: { code: string; onLeave: () => void }) {
   const [token] = useState(() => session.token(code) ?? newToken());
   const [step, setStep] = useState<Step>("loading");
-  const [hostName, setHostName] = useState("");
+  const [host, setHost] = useState({ hostName: "", variant: "small" as Variant });
 
   const check = useCallback(async () => {
     setStep("loading");
     try {
       const found = await api.lookup(code, token);
-      if (found.status === "open") setHostName(found.hostName);
+      if (found.status === "open") setHost(found);
       if (found.status === "missing") session.forget(code);
       setStep(found.status);
     } catch {
@@ -34,7 +36,7 @@ export function Entrance({ code, onLeave }: { code: string; onLeave: () => void 
   if (step === "seated") return <Room code={code} token={token} onLeave={onLeave} onGone={check} />;
   if (step === "loading") return <main className="home"><p className="lead" role="status">Ouverture de la partie {code}…</p></main>;
   if (step === "open") {
-    return <JoinRoom code={code} token={token} hostName={hostName} onJoined={setStep} onLeave={onLeave} />;
+    return <JoinRoom code={code} token={token} {...host} onJoined={setStep} onLeave={onLeave} />;
   }
 
   const [title, text] = {
@@ -55,11 +57,11 @@ export function Entrance({ code, onLeave }: { code: string; onLeave: () => void 
 }
 
 interface JoinRoomProps {
-  code: string; token: string; hostName: string;
+  code: string; token: string; hostName: string; variant: Variant;
   onJoined: (step: Step) => void; onLeave: () => void;
 }
 
-function JoinRoom({ code, token, hostName, onJoined, onLeave }: JoinRoomProps) {
+function JoinRoom({ code, token, hostName, variant, onJoined, onLeave }: JoinRoomProps) {
   const [name, setName] = useState(session.name());
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -82,7 +84,7 @@ function JoinRoom({ code, token, hostName, onJoined, onLeave }: JoinRoomProps) {
   return (
     <main className="home">
       <h1>{hostName} vous attend</h1>
-      <p className="lead">Partie {code}</p>
+      <p className="lead">Plateau {VARIANT_NAMES[variant]}, partie {code}</p>
       <form className="stack" onSubmit={submit}>
         <NameField value={name} onChange={setName} ranked />
         {failed && <p className="notice" role="alert">Impossible de rejoindre la partie. Vérifiez votre connexion, puis réessayez.</p>}

@@ -25,6 +25,11 @@ Le serveur est la seule autorité : il valide chaque coup, l'enregistre, puis en
 3. Sinon le pion est posé, et l'on cherche une ligne du joueur.
 4. Sinon la partie est nulle si la même position (pions cachés et trait compris) apparaît pour la troisième fois.
 
+### Plateau 4×4
+
+`src/engine/variants.ts` décrit les deux versions. En 4×4, il faut aligner quatre pions, avec quatre tailles en trois
+exemplaires ; le reste ne change pas. Ce réglage vient de parties simulées : il est équilibré et les parties se finissent.
+
 ### Classements
 
 Un groupe (`FriendGroup`) a un code, sans compte ni adresse e-mail. Chaque appareil a une identité secrète,
