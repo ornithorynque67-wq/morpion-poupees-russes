@@ -1,10 +1,12 @@
 import {
-  CODE_ALPHABET, CODE_LENGTH, cleanGroupName, cleanName, cleanVariant, isValidCode, normalizeCode, TOKEN_PATTERN,
+  CODE_ALPHABET, CODE_LENGTH, cleanGroupName, cleanMessage, cleanName, cleanVariant, isValidCode, normalizeCode, TOKEN_PATTERN,
 } from "../shared/protocol.ts";
+import { ACTIVITIES, FEEDBACK_MAX_LENGTH } from "../shared/insights.ts";
 
 export { FriendGroup } from "./friendGroup.ts";
 export { GameRoom } from "./gameRoom.ts";
 export { GlobalRanking } from "./globalRanking.ts";
+export { Insights } from "./insights.ts";
 
 const MAX_CODE_ATTEMPTS = 5;
 
@@ -13,6 +15,9 @@ export default {
     const { pathname } = new URL(request.url);
     const ranking = /^\/api\/ranking(?:\/(leave))?$/.exec(pathname);
     if (ranking) return globalRanking(request, env, ranking[1]);
+    if (pathname === "/api/activity" && request.method === "POST") return activity(request, env);
+    if (pathname === "/api/feedback" && request.method === "POST") return feedback(request, env);
+    if (pathname === "/api/insights" && request.method === "GET") return insights(request, env);
     const match = /^\/api\/(games|groups)(?:\/([^/]+)(?:\/(join|leave|ws))?)?$/.exec(pathname);
     if (!match) return json({ error: "NOT_FOUND" }, 404);
     const [, kind, rawCode, action] = match;
@@ -33,7 +38,46 @@ async function createGame(request: Request, env: Env): Promise<Response> {
   const name = cleanName(body.name);
   const variant = cleanVariant(body.variant);
   if (!token || !name) return json({ error: "BAD_REQUEST" }, 400);
-  return withNewCode((code) => env.GAME_ROOM.getByName(code).create(code, token, name, variant));
+  // Un appareil qui refuse la mesure d'audience n'alimente aucun compteur.
+  const tracked = body.tracked !== false;
+  const response = await withNewCode((code) => env.GAME_ROOM.getByName(code).create(code, token, name, variant, tracked));
+  if (tracked && response.ok) {
+    await env.INSIGHTS.getByName("global").count("created").catch((error) => console.error("suivi", error));
+  }
+  return response;
+}
+
+async function activity(request: Request, env: Env): Promise<Response> {
+  const { visitor, activity: name, forget } = await readBody(request);
+  if (typeof visitor !== "string" || !TOKEN_PATTERN.test(visitor)) return json({ error: "BAD_REQUEST" }, 400);
+  const store = env.INSIGHTS.getByName("global");
+  if (forget === true) {
+    await store.forget(visitor);
+    return json({ result: "forgotten" });
+  }
+  const known = ACTIVITIES.find((a) => a === name);
+  if (!known) return json({ error: "BAD_REQUEST" }, 400);
+  await store.track(visitor, known);
+  return json({ result: "counted" });
+}
+
+async function feedback(request: Request, env: Env): Promise<Response> {
+  const { rating, text } = await readBody(request);
+  if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) return json({ error: "BAD_REQUEST" }, 400);
+  const accepted = await env.INSIGHTS.getByName("global").addFeedback(rating, cleanMessage(text, FEEDBACK_MAX_LENGTH));
+  return accepted ? json({ result: "received" }, 201) : json({ error: "TOO_MANY" }, 429);
+}
+
+async function insights(request: Request, env: Env): Promise<Response> {
+  // Encodé par le navigateur : un en-tête n'accepte pas les accents.
+  let password = "";
+  try {
+    password = decodeURIComponent(request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "");
+  } catch {
+    // Mal encodé : refusé comme un mauvais mot de passe.
+  }
+  const answer = await env.INSIGHTS.getByName("global").open(password, request.headers.get("CF-Connecting-IP") ?? "");
+  return json(typeof answer === "string" ? { problem: answer } : answer);
 }
 
 async function createGroup(request: Request, env: Env): Promise<Response> {
@@ -122,9 +166,9 @@ function readToken(request: Request): string | null {
   return TOKEN_PATTERN.test(token) ? token : null;
 }
 
-async function readBody(request: Request): Promise<{ name?: unknown; group?: unknown; variant?: unknown }> {
+async function readBody(request: Request): Promise<Record<string, unknown>> {
   const body = await request.json().catch(() => null);
-  return typeof body === "object" && body !== null ? body : {};
+  return typeof body === "object" && body !== null ? body as Record<string, unknown> : {};
 }
 
 function json(data: unknown, status = 200): Response {

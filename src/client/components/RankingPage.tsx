@@ -3,6 +3,7 @@ import { RANKING_SIZE, type RankingView } from "../../shared/protocol.ts";
 import { api } from "../api.ts";
 import { session } from "../session.ts";
 import { RankingTable } from "./RankingTable.tsx";
+import { track } from "../tracking.ts";
 import { Shell } from "./Shell.tsx";
 
 /** Classement général : on y entre d'office en terminant une partie à distance. */
@@ -25,6 +26,8 @@ export function RankingPage({ onFriends, onLeave }: { onFriends: () => void; onL
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
+
+  useEffect(() => track("ranking"), []);
 
   const you = ranking?.you ?? null;
   return (

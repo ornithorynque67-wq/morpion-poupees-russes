@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { isValidCode, normalizeCode } from "../shared/protocol.ts";
+import { CreatorPage } from "./components/CreatorPage.tsx";
 import { Entrance } from "./components/Entrance.tsx";
+import { FeedbackPage } from "./components/FeedbackPage.tsx";
 import { FriendsPage, GroupPage } from "./components/Friends.tsx";
 import { Home } from "./components/Home.tsx";
+import { PrivacyPage } from "./components/PrivacyPage.tsx";
 import { PuzzlePage } from "./components/PuzzlePage.tsx";
 import { RankingPage } from "./components/RankingPage.tsx";
 import { Solo } from "./components/Solo.tsx";
@@ -32,6 +35,9 @@ export function App() {
   if (path === "/solo") return <Solo onLeave={() => go("/")} />;
   if (path === "/tutoriel") return <Tutorial onLeave={() => go("/")} />;
   if (path === "/statistiques") return <StatsPage onLeave={() => go("/")} />;
+  if (path === "/createur") return <CreatorPage onLeave={() => go("/")} />;
+  if (path === "/avis") return <FeedbackPage onLeave={() => go("/")} />;
+  if (path === "/confidentialite") return <PrivacyPage onLeave={() => go("/")} />;
   if (path === "/enigme") return <PuzzlePage onLeave={() => go("/")} />;
   if (path === "/classement") return <RankingPage onFriends={() => go("/amis")} onLeave={() => go("/")} />;
   const group = codeFromPath(path, "amis");

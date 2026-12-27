@@ -49,6 +49,8 @@ export function Home({ onOpen, onGo, badLink }: HomeProps) {
             <RulesButton className="button quiet" />
             <button className="button quiet" onClick={() => onGo("/classement")}>Classements</button>
             <button className="button quiet" onClick={() => onGo("/statistiques")}>Statistiques et défis</button>
+            <button className="button quiet" onClick={() => onGo("/avis")}>Donner mon avis</button>
+            <button className="button quiet" onClick={() => onGo("/confidentialite")}>Confidentialité</button>
             {install && <button className="button quiet" onClick={install}>Installer l'application</button>}
           </div>
         </div>

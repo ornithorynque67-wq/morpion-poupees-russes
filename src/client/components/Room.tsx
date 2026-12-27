@@ -1,10 +1,12 @@
 import { useCallback, useEffect } from "react";
+import { variantOf } from "../../engine/variants.ts";
 import type { ServerErrorCode } from "../../shared/protocol.ts";
 import { ERROR_TEXT, scoreText } from "../text.ts";
 import { useProgress } from "../useProgress.ts";
 import { useRoom } from "../useRoom.ts";
 import { Game } from "./Game.tsx";
 import { Invite } from "./Invite.tsx";
+import { track } from "../tracking.ts";
 import { Shell, useToast } from "./Shell.tsx";
 
 interface RoomProps { code: string; token: string; onLeave: () => void; onGone: () => void }
@@ -18,6 +20,9 @@ export function Room({ code, token, onLeave, onGone }: RoomProps) {
   useEffect(() => {
     if (status === "gone") onGone();
   }, [status, onGone]);
+
+  const variant = room?.game && variantOf(room.game.cells);
+  useEffect(() => { if (variant) track(`online_${variant}`); }, [variant]);
 
   const myTurn = room?.game && !room.game.result && room.game.turn === room.you;
   useEffect(() => {

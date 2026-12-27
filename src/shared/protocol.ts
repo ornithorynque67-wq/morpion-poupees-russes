@@ -113,4 +113,7 @@ function cleanText(input: unknown, maxLength: number): string {
 /** Toute valeur inconnue donne le jeu d'origine. */
 export const cleanVariant = (input: unknown): Variant => VARIANTS.find((v) => v === input) ?? "small";
 export const cleanName = (input: unknown) => cleanText(input, NAME_MAX_LENGTH);
+/** Garde les retours à la ligne. */
+export const cleanMessage = (input: unknown, maxLength: number) =>
+  typeof input === "string" ? [...input.trim()].slice(0, maxLength).join("") : "";
 export const cleanGroupName = (input: unknown) => cleanText(input, GROUP_NAME_MAX_LENGTH);

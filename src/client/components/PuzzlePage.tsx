@@ -10,6 +10,7 @@ import { ERROR_TEXT } from "../text.ts";
 import { announce } from "../useProgress.ts";
 import { pieceLabel } from "./Doll.tsx";
 import { Game } from "./Game.tsx";
+import { track } from "../tracking.ts";
 import { Shell, useToast } from "./Shell.tsx";
 
 const ERRORS_BEFORE_HINT = 2;
@@ -25,6 +26,8 @@ export function PuzzlePage({ onLeave }: { onLeave: () => void }) {
     { game: start, left: puzzle.moves as number, revision: 0, reply: null as Move | null });
   const [errors, setErrors] = useState(0);
   const solved = game.result?.kind === "win" && game.result.winner === 0;
+
+  useEffect(() => track("puzzle"), []);
 
   // La réponse adverse arrive après l'animation du coup du joueur.
   useEffect(() => {

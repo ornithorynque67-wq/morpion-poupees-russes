@@ -7,6 +7,7 @@ import {
   CLOSE_EXPIRED, CLOSE_UNAUTHORIZED, PING, PONG, WS_PROTOCOL,
   type ClientMessage, type JoinResult, type PlayerView, type RoomLookup, type RoomView, type ServerMessage,
 } from "../shared/protocol.ts";
+import type { Counter } from "./insights.ts";
 import { parseClientMessage } from "./messages.ts";
 
 const PRESENCE_CHECK_MS = 30_000;
@@ -27,6 +28,8 @@ interface Player {
 interface Room {
   readonly code: string;
   readonly variant: Variant;
+  /** Compte dans le suivi du créateur. */
+  readonly tracked: boolean;
   readonly players: readonly [Player, Player | null];
   readonly game: GameState | null;
   readonly starter: Seat;
@@ -47,11 +50,12 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** Renvoie false si ce code est déjà utilisé par une autre partie. */
-  create(code: string, token: string, name: string, variant: Variant): boolean {
+  create(code: string, token: string, name: string, variant: Variant, tracked: boolean): boolean {
     if (this.load()) return false;
     this.save({
       code,
       variant,
+      tracked,
       players: [{ token, name }, null],
       game: null,
       starter: crypto.getRandomValues(new Uint8Array(1))[0] % 2 === 0 ? 0 : 1,
@@ -76,6 +80,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!room) return "missing";
     if (seatOf(room, token) !== null) return "joined";
     if (room.players[1]) return "full";
+    this.count(room, "started");
     this.commit({
       ...room,
       players: [room.players[0], { token, name }],
@@ -177,7 +182,10 @@ export class GameRoom extends DurableObject<Env> {
       }
       const outcome = applyMove(room.game, seat, message.move);
       if (!outcome.ok) return send(socket, { type: "error", code: outcome.error });
-      if (outcome.state.result) this.ctx.waitUntil(this.report(room, outcome.state.result));
+      if (outcome.state.result) {
+        this.count(room, "finished");
+        this.ctx.waitUntil(this.report(room, outcome.state.result));
+      }
       return this.commit({
         ...room,
         game: outcome.state,
@@ -190,6 +198,7 @@ export class GameRoom extends DurableObject<Env> {
     if (!room.rematch[opponentOf(seat)]) {
       return this.commit({ ...room, rematch: seat === 0 ? [true, false] : [false, true] });
     }
+    this.count(room, "started");
     const starter = opponentOf(room.starter);
     this.commit({
       ...room, starter,
@@ -197,6 +206,11 @@ export class GameRoom extends DurableObject<Env> {
       revision: room.revision + 1,
       rematch: [false, false],
     });
+  }
+
+  private count(room: Room, name: Counter): void {
+    if (!room.tracked) return;
+    this.ctx.waitUntil(this.env.INSIGHTS.getByName("global").count(name).catch((error) => console.error("suivi", error)));
   }
 
   /** Compte la partie dans le classement général et dans les groupes communs aux deux joueurs. */
@@ -231,8 +245,8 @@ export class GameRoom extends DurableObject<Env> {
 
   private load(): Room | null {
     const room = this.ctx.storage.kv.get<Room>("room");
-    // Les parties créées par une version précédente n'ont ni score ni choix de plateau.
-    return room ? { ...room, score: room.score ?? [0, 0], variant: room.variant ?? "small" } : null;
+    // Les parties créées par une version précédente n'ont ni score ni choix de plateau, ni suivi.
+    return room ? { ...room, score: room.score ?? [0, 0], variant: room.variant ?? "small", tracked: room.tracked ?? true } : null;
   }
 
   private save(room: Room): void {

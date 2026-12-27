@@ -12,6 +12,10 @@ const SOLO_KEY = "morpion:solo";
 const PROFILE_KEY = "morpion:profil";
 const GROUPS_KEY = "morpion:groupes";
 const MUTED_KEY = "morpion:muet";
+const VISITOR_KEY = "morpion:visiteur";
+const NO_TRACKING_KEY = "morpion:sans-suivi";
+/** Au-delà, l'appareil reçoit un nouveau numéro. */
+const VISITOR_LIFETIME_MS = 395 * 24 * 60 * 60 * 1000;
 const STATS_KEY = "morpion:statistiques";
 
 const memory = new Map<string, string>();
@@ -78,6 +82,19 @@ export const session = {
   forgetGroup: (code: string) => saveGroups(groups().filter((g) => g.code !== code)),
   muted: () => read(MUTED_KEY) === "oui",
   saveMuted: (muted: boolean) => write(MUTED_KEY, muted ? "oui" : null),
+  /** Numéro au hasard de la mesure d'audience, sans rapport avec `profile`. */
+  visitor(): string {
+    const known = readJson<{ id: string; since: number }>(VISITOR_KEY);
+    if (known && Date.now() - known.since < VISITOR_LIFETIME_MS) return known.id;
+    const id = newToken();
+    write(VISITOR_KEY, JSON.stringify({ id, since: Date.now() }));
+    return id;
+  },
+  trackingAllowed: () => read(NO_TRACKING_KEY) !== "oui",
+  allowTracking(allowed: boolean) {
+    write(NO_TRACKING_KEY, allowed ? null : "oui");
+    if (!allowed) write(VISITOR_KEY, null);
+  },
   stats: (): Stats => ({ ...EMPTY_STATS, ...readJson<Stats>(STATS_KEY) }),
   saveStats: (stats: Stats) => write(STATS_KEY, JSON.stringify(stats)),
   forget(code: string) {

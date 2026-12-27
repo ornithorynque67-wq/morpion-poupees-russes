@@ -76,6 +76,15 @@ npm run deploy
 
 La seconde commande affiche l'adresse publique en `workers.dev`.
 
+## Suivi du créateur
+
+La page `/createur` montre les joueurs par jour, ceux qui reviennent, les modes utilisés et les avis. Elle demande un mot
+de passe, à enregistrer dans Cloudflare comme **secret** nommé `ADMIN_PASSWORD` (Settings, Variables and Secrets), ou avec
+`npx wrangler secret put ADMIN_PASSWORD`. Ne l'écrivez jamais dans ce dépôt, qui est public.
+
+`Insights` ne garde ni pseudo ni adresse. Chaque appareil a un numéro au hasard, distinct de celui des classements, et peut
+refuser la mesure depuis `/confidentialite`. Les tests en ligne la refusent aussi, pour ne pas fausser les chiffres.
+
 ## Installation sur téléphone
 
 Le site s'installe comme une application (`public/manifest.webmanifest`). Sur Android, ouvrez-le dans Chrome

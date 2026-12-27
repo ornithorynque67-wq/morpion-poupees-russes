@@ -22,7 +22,7 @@ const data = await mkdtemp(join(tmpdir(), "morpion-"));
 let server;
 
 async function startServer() {
-  server = spawn("node_modules/.bin/wrangler", ["dev", "--port", PORT, "--inspector-port", "0", "--persist-to", data],
+  server = spawn("node_modules/.bin/wrangler", ["dev", "--port", PORT, "--inspector-port", "0", "--var", "ADMIN_PASSWORD:secret-de-test", "--persist-to", data],
     { stdio: "ignore", detached: true });
   for (let i = 0; i < 150; i++) {
     if (await fetch(base).then((r) => r.ok, () => false)) return;
@@ -45,9 +45,11 @@ const browser = await chromium.launch();
 try {
   if (!process.env.URL) await startServer();
   const problems = [];
-  const device = async (options) => {
+  const device = async (options, tracked = false) => {
     const context = await browser.newContext({ locale: "fr-FR", ...options });
     context.setDefaultTimeout(15_000);
+    // Les joueurs de test ne doivent pas fausser le suivi du site public.
+    if (!tracked) await context.addInitScript(() => localStorage.setItem("morpion:sans-suivi", "oui"));
     const page = await context.newPage();
     page.on("pageerror", (e) => problems.push(String(e)));
     return page;
@@ -222,6 +224,43 @@ try {
   await cleo.context().close();
   await dan.context().close();
   step("partie en 4×4 : quatre tailles, quatre pions à aligner, tient sur tous les écrans");
+
+  if (!process.env.URL) {
+    const curious = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, true);
+    await curious.goto(`${base}/solo`);
+    await curious.locator(".board").waitFor();
+    await curious.goto(`${base}/avis`);
+    await curious.getByLabel("4 sur 5, Très bien").check({ force: true });
+    await curious.getByLabel(/Une idée/).fill("J'adore le 4×4 !");
+    await shot(curious, "21-avis");
+    await curious.getByRole("button", { name: "Envoyer mon avis" }).click();
+    await curious.getByText("Votre avis a bien été envoyé").waitFor();
+    const figures = async () => {
+      await curious.goto(`${base}/createur`);
+      await curious.getByLabel("Mot de passe").fill("secret-de-test");
+      await curious.getByRole("button", { name: "Ouvrir" }).click();
+      await curious.getByText("Joueurs aujourd'hui").waitFor();
+      return curious.locator(".figures dd").first().innerText();
+    };
+    assert.equal(await figures(), "1");
+    await curious.getByText("J'adore le 4×4 !").waitFor();
+    if (SHOTS) await curious.screenshot({ path: join(SHOTS, "22-createur.png"), fullPage: true });
+    await curious.goto(`${base}/confidentialite`);
+    await curious.getByRole("button", { name: "Refuser la mesure" }).click();
+    await curious.getByText("Elle est refusée").waitFor();
+    await shot(curious, "23-confidentialite");
+    assert.equal(await figures(), "0");
+    await curious.context().close();
+    step("suivi du créateur : compte les joueurs, reçoit les avis, respecte le refus");
+  }
+  const outsider = await device({ viewport: { width: 390, height: 844 } });
+  await outsider.goto(`${base}/createur`);
+  await outsider.getByLabel("Mot de passe").fill("au hasard");
+  await outsider.getByRole("button", { name: "Ouvrir" }).click();
+  await outsider.locator(".notice").waitFor();
+  assert.equal(await outsider.getByText("Joueurs aujourd'hui").count(), 0);
+  await outsider.context().close();
+  step("le suivi reste fermé sans le mot de passe");
 
   const thinker = await device({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await thinker.goto(base);

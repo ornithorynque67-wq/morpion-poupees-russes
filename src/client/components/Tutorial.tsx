@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { applyMove } from "../../engine/rules.ts";
 import type { Move } from "../../engine/types.ts";
 import { toView } from "../../engine/view.ts";
@@ -7,6 +7,7 @@ import { LESSONS } from "../lessons.ts";
 import { saveProgress } from "../stats.ts";
 import { ERROR_TEXT } from "../text.ts";
 import { announce } from "../useProgress.ts";
+import { track } from "../tracking.ts";
 import { Game } from "./Game.tsx";
 import { Shell, useToast } from "./Shell.tsx";
 
@@ -16,6 +17,8 @@ export function Tutorial({ onLeave }: { onLeave: () => void }) {
     { step: 0, game: LESSONS[0].start, revision: 0, done: false });
   const lesson = LESSONS[step];
   const last = step === LESSONS.length - 1;
+
+  useEffect(() => track("tutorial"), []);
 
   function play(move: Move) {
     const outcome = applyMove(game, 0, move);
