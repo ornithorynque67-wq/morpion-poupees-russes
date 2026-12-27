@@ -293,8 +293,11 @@ function createSearcher(rules: Rules) {
     try {
       for (let depth = 1; depth <= maxDepth; depth++) {
         const score = search(seat, depth, 0, -Infinity, Infinity);
-        result = { move: tableMove[hash1 & TABLE_MASK], score, depth };
-        if (Math.abs(score) > PROVEN) break;
+        const proven = Math.abs(score) > PROVEN;
+        // S'arrêter juste après son propre coup rend trop optimiste : en 4×4, cinq coups
+        // d'avance jouent moins bien que quatre. On garde donc le dernier calcul pair.
+        if (proven || depth === 1 || depth % 2 === 0) result = { move: tableMove[hash1 & TABLE_MASK], score, depth };
+        if (proven) break;
       }
     } catch (error) {
       if (!(error instanceof OutOfTime)) throw error;

@@ -8,6 +8,8 @@ export type Level = "easy" | "medium" | "hard";
 export interface SearchOptions {
   /** Temps de réflexion maximal du niveau difficile. */
   readonly budgetMs?: number;
+  /** Nombre maximal de coups d'avance du niveau difficile. */
+  readonly maxDepth?: number;
   readonly random?: () => number;
 }
 
@@ -90,7 +92,7 @@ function rateReplies(all: Option[]): Option[] {
  * - hard : calcule jusqu'à démontrer l'issue, ou jusqu'au temps imparti.
  */
 export function chooseMove(
-  state: GameState, level: Level, { budgetMs = 2500, random = Math.random }: SearchOptions = {},
+  state: GameState, level: Level, { budgetMs = 2500, maxDepth, random = Math.random }: SearchOptions = {},
 ): Move {
   let ranked = options(state, 0);
   if (ranked.length === 0) throw new Error("aucun coup possible");
@@ -115,5 +117,5 @@ export function chooseMove(
     return pick(ranked.filter((o) => good.includes(o.move.to) && o.move.pieceId.includes(biggest)));
   }
 
-  return deepSearch(state, budgetMs).move;
+  return deepSearch(state, budgetMs, maxDepth).move;
 }

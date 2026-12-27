@@ -12,20 +12,20 @@ function seeded(seed: number) {
   };
 }
 
-/** Avec bien moins de temps que dans l'application, qui lui laisse 2,5 s par coup. */
+/** Quatre coups d'avance, sans limite de temps : le résultat ne dépend pas de la machine. */
 it("4×4 : le niveau difficile domine le niveau moyen, qu'il commence ou non", () => {
   let points = 0;
-  for (let g = 0; g < 6; g++) {
+  for (let g = 0; g < 20; g++) {
     const random = seeded(g + 1);
     let game = createGame((g % 2) as Seat, "large");
     for (let ply = 0; ply < 80 && !game.result; ply++) {
-      const move = chooseMove(game, game.turn === 0 ? "hard" : "medium", { budgetMs: 400, random });
+      const move = chooseMove(game, game.turn === 0 ? "hard" : "medium", { budgetMs: Infinity, maxDepth: 4, random });
       const outcome = applyMove(game, game.turn, move);
       if (!outcome.ok) throw new Error(outcome.error);
       game = outcome.state;
     }
     points += game.result?.kind === "win" ? Number(game.result.winner === 0) : 0.5;
   }
-  console.log(`difficile contre moyen en 4×4 : ${points}/6`);
-  expect(points).toBeGreaterThanOrEqual(4);
+  console.log(`difficile contre moyen en 4×4 : ${points}/20`);
+  expect(points).toBeGreaterThanOrEqual(15);
 }, 90_000);
